@@ -58,4 +58,4 @@ export interface SchoolData {
   lavScore: number | null;
 }
 
-export type ViewType = "home" | "explorer" | "rankings" | "comparison" | "methodology";
+export type ViewType = "explorer" | "rankings" | "comparison" | "methodology";

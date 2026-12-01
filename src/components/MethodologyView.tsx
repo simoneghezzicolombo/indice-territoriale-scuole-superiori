@@ -1,5 +1,3 @@
-import type { ReactNode } from "react";
-import { AlertCircle, Award, CheckCircle2, Database, Layers } from "lucide-react";
 import { metricsFor } from "../i18n";
 import { Language } from "../types";
 
@@ -98,100 +96,55 @@ export default function MethodologyView({ language }: MethodologyViewProps) {
   const copy = METHOD_COPY[language];
   const metrics = metricsFor(language);
 
+
   return (
-    <div className="space-y-8 animate-entrance">
-      <div className="space-y-1">
-        <h1 className="font-sans text-3xl font-extrabold text-[#031f27] tracking-tight">{copy.title}</h1>
-        <p className="font-sans text-sm text-[#3e4947] max-w-3xl leading-relaxed">{copy.intro}</p>
+    <div className="atlas-inner-view">
+      <div className="atlas-intro">
+        <h1>{copy.title}</h1>
+        <p>{copy.intro}</p>
       </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-8 bg-white border border-[#bdc9c7] rounded-2xl p-6 md:p-8 space-y-7 shadow-sm">
-          <section className="space-y-3">
-            <h2 className="font-sans text-xl font-bold text-[#031f27] flex items-center gap-2">
-              <Award className="w-5 h-5 text-[#00605b]" />
-              {copy.formulaTitle}
-            </h2>
-            <p className="font-sans text-xs text-[#3e4947] leading-relaxed">{copy.formulaText}</p>
-            <pre className="bg-[#031f27] text-[#e4f7ff] rounded-2xl p-5 text-xs overflow-x-auto font-mono leading-relaxed">
-              {copy.formula}
-            </pre>
+      <div className="atlas-method-columns">
+        <div>
+          <section>
+            <h2>{copy.formulaTitle}</h2>
+            <p>{copy.formulaText}</p>
+            <pre>{copy.formula}</pre>
           </section>
-
-          <section className="space-y-3">
-            <h3 className="font-sans font-bold text-xs uppercase tracking-wider text-[#031f27]">{copy.dimensions}</h3>
-            <div className="space-y-3">
-              {metrics.filter((metric) => metric.id !== "totalScore").map((metric, index) => (
-                <div
-                  key={metric.id}
-                  className="p-4 rounded-xl border flex gap-4 items-start"
-                  style={{ backgroundColor: metric.surface, borderColor: metric.border }}
-                >
-                  <span className="font-mono text-xs font-bold text-white w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: metric.color }}>
-                    {metric.weight}
-                  </span>
-                  <div>
-                    <p className="font-sans font-bold text-xs text-[#031f27]">
-                      {String(index + 1).padStart(2, "0")}. {metric.label}
-                    </p>
-                    <p className="font-sans text-[11px] text-[#3e4947] mt-0.5">{metric.description}</p>
-                  </div>
+          <section>
+            <h2>{copy.dimensions}</h2>
+            <dl className="atlas-method-dimensions">
+              {metrics.filter((metric) => metric.id !== "totalScore").map((metric) => (
+                <div key={metric.id}>
+                  <dt><strong>{metric.label}</strong> · {metric.weight}</dt>
+                  <dd>{metric.description}</dd>
                 </div>
               ))}
-            </div>
+            </dl>
           </section>
-
-          <section className="space-y-3 pt-4 border-t border-[#bdc9c7]/20">
-            <h3 className="font-sans font-bold text-xs uppercase tracking-wider text-[#031f27]">{copy.includedTitle}</h3>
-            <p className="font-sans text-xs text-[#3e4947] leading-relaxed">{copy.includedText}</p>
-            <p className="font-sans text-xs text-[#3e4947] leading-relaxed">{copy.includedText2}</p>
+          <section>
+            <h2>{copy.includedTitle}</h2>
+            <p>{copy.includedText}</p>
+            <p>{copy.includedText2}</p>
           </section>
         </div>
-
-        <div className="lg:col-span-4 space-y-6">
-          <InfoBox icon={<Database className="w-4.5 h-4.5 text-[#2563eb]" />} title={copy.sources} items={copy.sourcesItems} />
-          <InfoBox icon={<Layers className="w-4.5 h-4.5 text-[#2563eb]" />} title={copy.read100} items={copy.readItems} />
-          <InfoBox icon={<CheckCircle2 className="w-4.5 h-4.5 text-[#2563eb]" />} title={copy.policyUses} items={copy.policyUsesItems} />
-
-          <div className="bg-yellow-50/55 rounded-2xl border border-yellow-200 p-6 space-y-3">
-            <div className="flex items-center gap-2 text-amber-800">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <h4 className="font-sans font-bold text-xs">{copy.limits}</h4>
-            </div>
-            <p className="font-sans text-[11px] text-[#3e4947] leading-relaxed">{copy.limitsText}</p>
-          </div>
-        </div>
+        <aside>
+          <Note title={copy.sources} items={copy.sourcesItems} />
+          <Note title={copy.read100} items={copy.readItems} />
+          <Note title={copy.policyUses} items={copy.policyUsesItems} />
+          <section><h2>{copy.limits}</h2><p>{copy.limitsText}</p></section>
+        </aside>
       </div>
     </div>
   );
 }
 
-function InfoBox({
-  icon,
-  title,
-  items,
-}: {
-  icon: ReactNode;
-  title: string;
-  items: readonly (readonly [string, string])[];
-}) {
+function Note({ title, items }: { title: string; items: readonly (readonly [string, string])[] }) {
   return (
-    <div className="bg-sky-50 rounded-2xl border border-sky-100 p-6 space-y-4">
-      <h3 className="font-sans font-bold text-xs uppercase tracking-wider text-[#2563eb] flex items-center gap-1.5">
-        {icon}
-        {title}
-      </h3>
-      <div className="space-y-4 font-sans text-xs text-[#3e4947]">
-        {items.map(([label, text]) => (
-          <div key={label} className="border-t first:border-t-0 border-[#bdc9c7]/20 first:pt-0 pt-3">
-            <p className="font-bold text-[#031f27] flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#177a74]" />
-              {label}
-            </p>
-            <p className="opacity-90 mt-0.5">{text}</p>
-          </div>
-        ))}
-      </div>
-    </div>
+    <section>
+      <h2>{title}</h2>
+      <dl>
+        {items.map(([label, explanation]) => <div key={label}><dt>{label}</dt><dd>{explanation}</dd></div>)}
+      </dl>
+    </section>
   );
 }

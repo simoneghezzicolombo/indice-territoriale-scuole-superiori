@@ -4,17 +4,18 @@ import html
 import json
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "site"
 BASE = "https://simoneghezzicolombo.github.io/indice-territoriale-scuole-superiori/"
+BASE_PATH = urlsplit(BASE).path
 DATA = json.loads((ROOT / "public/data/indice-comuni.json").read_text(encoding="utf-8"))
 CITIES = DATA["comuni"]
 SCHOOLS = json.loads((ROOT / "public/data/indirizzi-comuni.json").read_text(encoding="utf-8"))
 DATE = DATA["meta"]["analysisDate"]
 PERSON = {"@type": "Person", "@id": "https://simoneghezzicolombo.github.io/#person", "name": "Simone Ghezzi Colombo", "url": "https://simoneghezzicolombo.github.io/"}
-CSS = """*{box-sizing:border-box}body{margin:0;background:#fcfcfc;color:#17313a;font:17px/1.65 system-ui,sans-serif}main,header,footer{max-width:1060px;margin:auto;padding:24px}header{border-bottom:1px solid #ccd9d6;display:flex;flex-wrap:wrap;gap:16px}a{color:#00605b;text-underline-offset:3px}h1{font-size:clamp(2rem,5vw,3.5rem);line-height:1.12;letter-spacing:-.04em}h2{line-height:1.3}p{max-width:78ch}.stats{display:flex;flex-wrap:wrap;gap:20px;padding:20px;background:#e9f3ef;border-radius:14px}.stats strong{display:block;font-size:1.8rem}.table{overflow:auto}table{border-collapse:collapse;width:100%;min-width:440px}th,td{text-align:left;padding:12px;border-bottom:1px solid #dbe5e2}th{background:#edf4f1}.links{columns:3;column-width:240px;list-style:none;padding:0}.links li{break-inside:avoid;padding:8px 0}nav a,header a{display:inline-block;padding:8px 0}footer{border-top:1px solid #ccd9d6;color:#526561;font-size:.9rem}.note{border-left:3px solid #00605b;padding-left:16px}:focus-visible{outline:3px solid #9b4f37;outline-offset:4px}@media(max-width:600px){main,header,footer{padding:18px}.stats{gap:12px}.links{columns:1}}"""
 
 
 def e(value):
@@ -42,9 +43,12 @@ def page(path, title, description, body, lang="it", alternate=None, dataset=None
     language_links = '' if not alternate else ''.join(f'<link rel="alternate" hreflang="{key}" href="{BASE + value}">' for key, value in alternate.items())
     text = "Schede comunali" if lang == "it" else "Municipal data pages"
     prefix = "" if lang == "it" else "en/"
-    switch = '' if not alternate else f'<a href="{BASE + alternate["en" if lang == "it" else "it"]}" lang="{"en" if lang == "it" else "it"}">{"English" if lang == "it" else "Italiano"}</a>'
+    switch = '' if not alternate else f'<a href="{BASE_PATH + alternate["en" if lang == "it" else "it"]}" lang="{"en" if lang == "it" else "it"}">{"English" if lang == "it" else "Italiano"}</a>'
+    body = body.replace('href="' + BASE, 'href="' + BASE_PATH)
+    table_label = "Data table" if lang == "en" else "Tabella dei dati"
+    body = body.replace('<div class="table">', f'<div class="table" tabindex="0" role="region" aria-label="{table_label}">')
     structured = json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False).replace("</", "<\\/")
-    result = f'''<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(description)}"><meta name="robots" content="index,follow,max-image-preview:large"><meta name="author" content="Simone Ghezzi Colombo"><link rel="canonical" href="{url}">{language_links}<meta property="og:type" content="website"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(description)}"><meta property="og:url" content="{url}"><meta property="og:image" content="{BASE}social-card.png"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="{BASE}favicon.svg"><link rel="sitemap" href="{BASE}sitemap.xml" type="application/xml"><style>{CSS}</style><script type="application/ld+json">{structured}</script></head><body><header><a href="{BASE + prefix}">Indice Territoriale Scuole Superiori</a><a href="{BASE + prefix}comuni/">{text}</a><a href="{BASE + prefix}metodo/">{"Metodo" if lang == "it" else "Methods"}</a>{switch}</header><main>{body}</main><footer><p>{"Snapshot dati" if lang == "it" else "Data snapshot"}: {DATE}. <a href="https://simoneghezzicolombo.github.io/">Simone Ghezzi Colombo</a> · <a href="https://github.com/simoneghezzicolombo/indice-territoriale-scuole-superiori">{"Codice, dati e fonti" if lang == "it" else "Code, data and sources"}</a></p><p>{"Progetto indipendente: confronta i comuni coperti dai dati disponibili, non tutte le scuole italiane. Non sostituisce le classifiche delle singole scuole e non stima effetti causali." if lang == "it" else "Independent research comparing municipalities covered by the available data. It does not rank every Italian school, replace individual-school rankings or estimate causal effects."}</p></footer></body></html>'''
+    result = f'''<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(description)}"><meta name="robots" content="index,follow,max-image-preview:large"><meta name="author" content="Simone Ghezzi Colombo"><link rel="canonical" href="{url}">{language_links}<meta property="og:type" content="website"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(description)}"><meta property="og:url" content="{url}"><meta property="og:image" content="{BASE}social-card.png"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="{BASE}favicon.svg"><link rel="sitemap" href="{BASE}sitemap.xml" type="application/xml"><link rel="stylesheet" href="{BASE_PATH}records.css"><script type="application/ld+json">{structured}</script></head><body><header><a href="{BASE_PATH + prefix}">Indice Territoriale Scuole Superiori</a><a href="{BASE_PATH + prefix}comuni/">{text}</a><a href="{BASE_PATH + prefix}metodo/">{"Metodo" if lang == "it" else "Methods"}</a>{switch}</header><main>{body}</main><footer><p>{"Snapshot dati" if lang == "it" else "Data snapshot"}: {DATE}. <a href="https://simoneghezzicolombo.github.io/">Simone Ghezzi Colombo</a> · <a href="https://github.com/simoneghezzicolombo/indice-territoriale-scuole-superiori">{"Codice, dati e fonti" if lang == "it" else "Code, data and sources"}</a></p><p>{"Progetto indipendente: confronta i comuni coperti dai dati disponibili, non tutte le scuole italiane. Non sostituisce le classifiche delle singole scuole e non stima effetti causali." if lang == "it" else "Independent research comparing municipalities covered by the available data. It does not rank every Italian school, replace individual-school rankings or estimate causal effects."}</p></footer></body></html>'''
     target = OUT / path / "index.html"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(result, encoding="utf-8")
@@ -83,8 +87,27 @@ def build():
     shell = (OUT / 'index.html').read_text(encoding='utf-8')
     for lang, path in [('it', ''), ('en', 'en/')]:
         title = 'Territorial Upper Secondary School Index | Italy, 474 municipalities' if lang == 'en' else 'Indice territoriale scuole superiori | 474 comuni italiani'
-        fallback = f'<main style="{CSS.split("body{")[1].split("}")[0]};padding:24px"><h1>{title}</h1><p>{CONFIG_DESCRIPTION[lang]}</p><p><a href="{BASE + path}comuni/">{"Browse all municipal data pages" if lang == "en" else "Consulta tutte le schede comunali"}</a> · <a href="{BASE + path}metodo/">{"Methods" if lang == "en" else "Metodo"}</a></p><p>{"The interactive map is loading. All data remain available through the HTML pages above." if lang == "en" else "Caricamento della mappa interattiva. I dati restano consultabili nelle pagine HTML collegate qui sopra."}</p></main>'
-        document = re.sub(r'<div id="root">[\s\S]*?</div>', '<div id="root">' + fallback + '</div>', shell, count=1)
+        heading, intro, brand, subtitle, navigation, records = (
+            ("Territorial upper secondary school index", "A municipal view of upper secondary outcomes: national tests, university performance and employment entry where data is available.",
+             "Territorial Index", "Upper Secondary Schools", ("Atlas", "Rankings", "Compare", "Method"), "Browse the municipal data pages")
+            if lang == "en" else
+            ("Indice territoriale scuole superiori", "Una lettura comunale degli esiti delle scuole superiori: prove nazionali, università e ingresso nel lavoro dove il dato è disponibile.",
+             "Indice Territoriale", "Scuole Superiori", ("Atlante", "Classifica", "Confronta", "Metodo"), "Consulta le schede comunali")
+        )
+        links = "".join(f'<a href="{"./" if not view else "?view=" + view}"{current}>{label}</a>'
+                        for view, label, current in zip(("", "rankings", "comparison", "methodology"), navigation,
+                                                        (' aria-current="page"', "", "", "")))
+        fallback = (
+            '<div class="atlas-app"><header class="atlas-header"><div class="atlas-shell atlas-header-inner">'
+            f'<a class="atlas-wordmark" href="./">{brand} <span>{subtitle}</span></a>'
+            f'<div class="atlas-languages"><a href="{BASE_PATH}" lang="it" aria-label="Italiano">IT</a>'
+            f'<a href="{BASE_PATH}en/" lang="en" aria-label="English">EN</a></div>'
+            f'<nav class="atlas-nav" aria-label="{heading}">{links}</nav></div></header>'
+            f'<main class="atlas-shell atlas-main"><div class="atlas-intro"><h1>{heading}</h1><p>{intro}</p></div>'
+            f'<section class="atlas-status"><p><a href="comuni/">{records}</a> · '
+            f'<a href="metodo/">{"Methods" if lang == "en" else "Metodo"}</a></p></section></main></div>'
+        )
+        document = re.sub(r'<div id="root"></div>', '<div id="root">' + fallback + '</div>', shell, count=1)
         document = re.sub(r'<html lang="[^"]+">', f'<html lang="{lang}">', document, count=1)
         document = re.sub(r'<title>.*?</title>', f'<title>{title}</title>', document, count=1)
         document = re.sub(r'<link rel="canonical"[^>]*>', f'<link rel="canonical" href="{BASE + path}">', document, count=1)

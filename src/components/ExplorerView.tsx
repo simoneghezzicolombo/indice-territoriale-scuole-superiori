@@ -1,27 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  ArrowDownAZ,
-  ArrowRightLeft,
-  ArrowUpAZ,
-  Building2,
-  GraduationCap,
-  Layers,
-  MapPin,
-  Search,
-  X,
-} from "lucide-react";
-import { assetPath, SCORE_LEVELS } from "../data";
+import { Search, X } from "lucide-react";
+import { assetPath } from "../data";
 import {
   actualValue as localizedActualValue,
+  formatDecimal,
+  UI_COPY,
   formatNumber,
   metricsFor,
   statusLabel,
   strongestMetricLabel,
 } from "../i18n";
 import { CityData, Language, MetricKey, SchoolData, ViewType } from "../types";
-import ItalyDotMap from "./ItalyDotMap";
+import ItalyDotMap, { mapColorStops } from "./ItalyDotMap";
+import HomeView from "./HomeView";
 
 interface ExplorerViewProps {
+  isCurrent: boolean;
   language: Language;
   setView: (view: ViewType) => void;
   setSelectedCompareCity: (cityName: string, target: "A" | "B") => void;
@@ -33,18 +27,37 @@ interface ExplorerViewProps {
 type SortDirection = "asc" | "desc";
 type SchoolSortField = "scuola" | "diplomati" | "uniScore" | "lavScore";
 
-let indirizziCache: Record<string, SchoolData[]> | null = null;
+let schoolRequest: Promise<Record<string, SchoolData[]>> | null = null;
+
+function loadSchools() {
+  if (!schoolRequest) {
+    schoolRequest = fetch(assetPath("data/indirizzi-comuni.json"))
+      .then((response) => {
+        if (!response.ok) throw new Error("School data could not be loaded");
+        return response.json();
+      })
+      .catch((error) => {
+        schoolRequest = null;
+        throw error;
+      });
+  }
+  return schoolRequest;
+}
 
 const EXPLORER_COPY = {
   it: {
     title: "Esplora i comuni",
-    intro:
-      "Cerca un comune e scegli quale parte dell'indice leggere. Ogni dimensione mostra sia il punteggio usato per la classifica sia il valore reale da cui parte il confronto.",
-    dimensionTitle: "Cosa vuoi guardare?",
+    rank: "Posizione",
+    cityPage: "Scheda comunale",
+    jumpToMap: "Vai alla mappa",
+    observed: "Dato osservato",
+    schoolError: "Impossibile caricare le scuole incluse.",
+    mapError: "Coordinate non disponibili. Puoi consultare i comuni dalla ricerca e dalla classifica.",
+    dimensionTitle: "Indicatore",
     dimensionIntro:
       "L'indice complessivo e le cinque dimensioni spiegano da dove arriva il risultato del comune. Selezionane una per aggiornare mappa, legenda e lettura della scheda.",
-    searchLabel: "Cerca comune",
-    searchPlaceholder: "Cerca tra i comuni inclusi, es.",
+    searchLabel: "Cerca un comune",
+    searchPlaceholder: "Es. Merate",
     clearSearch: "Cancella ricerca",
     noMunicipality: "Nessun comune trovato con i filtri attivi.",
     region: "Regione",
@@ -70,23 +83,25 @@ const EXPLORER_COPY = {
     workFga: "FGA lavoro",
     index: "Indice",
     report: "Pagella del comune",
-    quick: "Lettura rapida",
     strongest: "Punto più forte",
     workCoverageBefore: "I dati lavoro coprono il",
     workCoverageAfter: "% dei diplomati considerati.",
     compare: "Confronta questo comune",
-    chosenMunicipality: "Nel comune scelto",
     points: "punti",
   },
   en: {
     title: "Explore municipalities",
-    intro:
-      "Search for a municipality and choose which part of the index to read. Each dimension shows both the ranking score and the real value behind the comparison.",
-    dimensionTitle: "What do you want to inspect?",
+    rank: "Rank",
+    cityPage: "Municipal data page",
+    jumpToMap: "Go to map",
+    observed: "Observed value",
+    schoolError: "The school data could not be loaded.",
+    mapError: "Coordinates are unavailable. Municipalities remain available in search and rankings.",
+    dimensionTitle: "Indicator",
     dimensionIntro:
       "The overall index and five dimensions explain where the municipal result comes from. Select one to update the map, legend and report card.",
-    searchLabel: "Search municipality",
-    searchPlaceholder: "Search covered municipalities, e.g.",
+    searchLabel: "Search for a municipality",
+    searchPlaceholder: "E.g. Merate",
     clearSearch: "Clear search",
     noMunicipality: "No municipality matches the active filters.",
     region: "Region",
@@ -112,18 +127,13 @@ const EXPLORER_COPY = {
     workFga: "Employment FGA",
     index: "Index",
     report: "Municipality report card",
-    quick: "Quick reading",
     strongest: "Strongest point",
     workCoverageBefore: "Employment data cover",
     workCoverageAfter: "% of considered graduates.",
     compare: "Compare this municipality",
-    chosenMunicipality: "Selected municipality",
     points: "points",
   },
 } as const;
-
-const formatDelta = (value: number) => `${value >= 0 ? "+" : ""}${value.toFixed(2)}`;
-const formatScore = (value: number) => value.toFixed(2);
 
 function metricScore(city: CityData, metric: MetricKey): number {
   return city[metric];
@@ -135,8 +145,8 @@ function metricDelta(city: CityData, metric: MetricKey): number | null {
 }
 
 function metricLegendValue(value: number, metric: MetricKey, language: Language): string {
-  if (metric === "totalScore") return language === "it" ? `${value.toFixed(1)} punti` : `${value.toFixed(1)} points`;
-  return language === "it" ? `${formatDelta(value - 100)} punti indice` : `${formatDelta(value - 100)} index points`;
+  const valueLabel = formatDecimal(metric === "totalScore" ? value : value - 100, language, 1, metric !== "totalScore");
+  return language === "it" ? valueLabel + " punti" : valueLabel + " points";
 }
 
 function progressWidth(score: number): string {
@@ -149,6 +159,7 @@ function schoolSortValue(school: SchoolData, field: SchoolSortField): string | n
 }
 
 export default function ExplorerView({
+  isCurrent,
   language,
   setView,
   setSelectedCompareCity,
@@ -161,43 +172,29 @@ export default function ExplorerView({
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [highlightedSuggestion, setHighlightedSuggestion] = useState(0);
-  const [selectedRegion, setSelectedRegion] = useState("Tutte");
-  const [selectedStatus, setSelectedStatus] = useState("Tutti");
+  const [selectedRegion, setSelectedRegion] = useState("");
+  const [selectedStatus, setSelectedStatus] = useState("");
   const [colorMetric, setColorMetric] = useState<MetricKey>("totalScore");
   const [schools, setSchools] = useState<SchoolData[]>([]);
   const [schoolsLoading, setSchoolsLoading] = useState(false);
+  const [schoolsFailed, setSchoolsFailed] = useState(false);
+  const [schoolsAttempt, setSchoolsAttempt] = useState(0);
   const [schoolSearchQuery, setSchoolSearchQuery] = useState("");
   const [schoolSort, setSchoolSort] = useState<{ field: SchoolSortField; direction: SortDirection }>({
     field: "diplomati",
     direction: "desc",
   });
 
-  const searchContainerRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const searchResultsRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    setSelectedRegion(copy.allRegions);
-    setSelectedStatus(copy.allLevels);
-  }, [copy.allLevels, copy.allRegions]);
-
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
-        setSearchOpen(false);
-        setHighlightedSuggestion(0);
-      }
-    }
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const regions = useMemo(() => [copy.allRegions, ...Array.from(new Set(citiesData.map((c) => c.region))).sort()], [citiesData, copy.allRegions]);
-  const statuses = useMemo(() => [copy.allLevels, ...Array.from(new Set(citiesData.map((c) => c.status)))], [citiesData, copy.allLevels]);
+  const regions = useMemo(() => Array.from(new Set(citiesData.map((city) => city.region))).sort(), [citiesData]);
+  const statuses = useMemo(() => Array.from(new Set(citiesData.map((city) => city.status))), [citiesData]);
 
   const focusCities = useMemo(() => {
     return citiesData.filter((city) => {
-      const matchesRegion = selectedRegion === copy.allRegions || city.region === selectedRegion;
-      const matchesStatus = selectedStatus === copy.allLevels || city.status === selectedStatus;
+      const matchesRegion = !selectedRegion || city.region === selectedRegion;
+      const matchesStatus = !selectedStatus || city.status === selectedStatus;
       return matchesRegion && matchesStatus;
     });
   }, [citiesData, selectedRegion, selectedStatus]);
@@ -209,22 +206,20 @@ export default function ExplorerView({
     return citiesData.find((city) => city.id === activeCityId) || focusCities[0] || citiesData[0];
   }, [activeCityId, citiesData, focusCities]);
 
-  useEffect(() => {
-    if (!focusCities.length) return;
-    if (!activeCity || !focusCityIds.has(activeCity.id)) {
-      setActiveCityId(focusCities[0].id);
+  const selectFilter = (region: string, status: string) => {
+    setSelectedRegion(region);
+    setSelectedStatus(status);
+    setHighlightedSuggestion(0);
+    const matches = (city: CityData) => (!region || city.region === region) && (!status || city.status === status);
+    if (!matches(activeCity)) {
+      const first = citiesData.find(matches);
+      if (first) setActiveCityId(first.id);
     }
-  }, [activeCity, focusCities, focusCityIds, setActiveCityId]);
-
-  useEffect(() => {
-    if (activeCity && activeCity.id !== activeCityId) {
-      setActiveCityId(activeCity.id);
-    }
-  }, [activeCity, activeCityId, setActiveCityId]);
+  };
 
   const searchMatches = useMemo(() => {
     const query = searchQuery.toLowerCase().trim();
-    const pool = focusCities.length ? focusCities : citiesData;
+    const pool = focusCities;
     const matches = query
       ? pool.filter((city) => (
           city.name.toLowerCase().includes(query) ||
@@ -235,42 +230,39 @@ export default function ExplorerView({
       : pool;
 
     return matches.slice(0, 8);
-  }, [citiesData, focusCities, searchQuery]);
+  }, [focusCities, searchQuery]);
 
   useEffect(() => {
-    setHighlightedSuggestion(0);
-  }, [searchQuery, selectedRegion, selectedStatus]);
+    const results = searchResultsRef.current;
+    const activeOption = results?.querySelector('[aria-selected="true"]');
+    if (!searchOpen || !results || !(activeOption instanceof HTMLElement)) return;
+    if (activeOption.offsetTop < results.scrollTop) results.scrollTop = activeOption.offsetTop;
+    const bottom = activeOption.offsetTop + activeOption.offsetHeight;
+    if (bottom > results.scrollTop + results.clientHeight) results.scrollTop = bottom - results.clientHeight;
+  }, [highlightedSuggestion, searchOpen]);
 
   useEffect(() => {
+    if (!isCurrent) return;
+    let cancelled = false;
+    setSchoolsLoading(true);
+    setSchoolsFailed(false);
+    setSchoolSearchQuery("");
     async function fetchSchools() {
-      if (!activeCity) return;
-      setSchoolsLoading(true);
       try {
-        if (!indirizziCache) {
-          const res = await fetch(assetPath("data/indirizzi-comuni.json"));
-          if (!res.ok) throw new Error("Errore nel caricamento degli indirizzi scolastici");
-          indirizziCache = await res.json();
+        const schoolIndex = await loadSchools();
+        if (!cancelled) setSchools(schoolIndex[activeCity.id] || []);
+      } catch {
+        if (!cancelled) {
+          setSchools([]);
+          setSchoolsFailed(true);
         }
-        setSchools(indirizziCache?.[activeCity.id] || []);
-      } catch (err) {
-        console.error("Errore caricamento scuole:", err);
-        setSchools([]);
       } finally {
-        setSchoolsLoading(false);
+        if (!cancelled) setSchoolsLoading(false);
       }
     }
-
     fetchSchools();
-    setSchoolSearchQuery("");
-  }, [activeCity]);
-
-  const metricExtent = useMemo(() => {
-    const values = (focusCities.length ? focusCities : citiesData).map((city) => metricScore(city, colorMetric));
-    return {
-      min: Math.min(...values),
-      max: Math.max(...values),
-    };
-  }, [citiesData, colorMetric, focusCities]);
+    return () => { cancelled = true; };
+  }, [activeCity, isCurrent, schoolsAttempt]);
 
   const filteredSchools = useMemo(() => {
     const query = schoolSearchQuery.toLowerCase();
@@ -304,12 +296,18 @@ export default function ExplorerView({
   };
 
   const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Escape" && searchOpen) {
+      event.preventDefault();
+      setSearchOpen(false);
+      setHighlightedSuggestion(0);
+      return;
+    }
     if (!searchMatches.length) return;
 
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setSearchOpen(true);
-      setHighlightedSuggestion((current) => Math.min(searchMatches.length - 1, current + 1));
+      setHighlightedSuggestion((current) => searchOpen ? Math.min(searchMatches.length - 1, current + 1) : 0);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setSearchOpen(true);
@@ -317,9 +315,6 @@ export default function ExplorerView({
     } else if (event.key === "Enter") {
       event.preventDefault();
       pickCity(searchMatches[highlightedSuggestion] || searchMatches[0]);
-    } else if (event.key === "Escape") {
-      setSearchOpen(false);
-      setHighlightedSuggestion(0);
     }
   };
 
@@ -332,495 +327,251 @@ export default function ExplorerView({
 
   const handleQuickCompare = () => {
     setSelectedCompareCity(activeCity.name, "A");
-    const secondCity = citiesData.find((city) => city.id !== activeCity.id) || citiesData[1];
+    const secondCity = citiesData.find((city) => city.id !== activeCity.id) || activeCity;
     setSelectedCompareCity(secondCity.name, "B");
     setView("comparison");
   };
 
-  const getStatusBadge = (status: string) => {
-    const found = SCORE_LEVELS.find((s) => s.label === status);
-    return found ? found.badgeColor : "bg-gray-500 text-white";
-  };
 
-  const highlightedLegend = Number.isFinite(metricExtent.min) && Number.isFinite(metricExtent.max);
+  const hasCoordinates = useMemo(() => citiesData.some((city) => city.coordinates), [citiesData]);
+  const stops = mapColorStops(colorMetric);
+  const lowest = stops[0].value;
+  const highest = stops[stops.length - 1].value;
+  const legendGradient = stops.map(({ color, value }) =>
+    color + " " + ((value - lowest) / (highest - lowest)) * 100 + "%"
+  ).join(", ");
 
   return (
-    <div className="space-y-8 animate-entrance">
-      <div className="space-y-2">
-        <h1 className="font-sans text-3xl font-extrabold text-[#031f27]">
-          {copy.title}
-        </h1>
-        <p className="font-sans text-sm text-[#3e4947] max-w-3xl leading-relaxed">
-          {copy.intro}
-        </p>
+    <div className="atlas-explorer">
+      <div className="atlas-intro">
+        <h1>{UI_COPY[language].atlasTitle}</h1>
+        <p>{UI_COPY[language].atlasIntro}</p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-7 xl:col-span-8 space-y-6">
-          <section className="bg-white border border-[#bdc9c7] rounded-2xl shadow-sm p-5 md:p-6 space-y-5">
-            <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4">
-              <div className="space-y-1">
-                <h2 className="font-sans text-xl font-extrabold text-[#031f27]">
-                  {copy.dimensionTitle}
-                </h2>
-                <p className="font-sans text-xs text-[#3e4947] leading-relaxed max-w-2xl">
-                  {copy.dimensionIntro}
-                </p>
-              </div>
-            </div>
-
-            <DimensionCards
-              activeCity={activeCity}
-              activeMetric={colorMetric}
-              language={language}
-              metrics={metrics}
-              copy={copy}
-              onSelectMetric={setColorMetric}
-            />
-
-            <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-4 items-end">
-              <div ref={searchContainerRef} className="relative">
-                <label htmlFor="city-search" className="text-[10px] uppercase font-mono font-bold text-[#3e4947] block mb-1">
-                  {copy.searchLabel}
-                </label>
-                <div className="relative">
-                  <Search className="absolute left-3.5 top-3 w-4 h-4 text-[#3e4947] opacity-70" />
-                  <input
-                    id="city-search"
-                    type="text"
-                    placeholder={`${copy.searchPlaceholder} ${activeCity?.name || "Merate"}`}
-                    value={searchQuery}
-                    onFocus={() => setSearchOpen(true)}
-                    onChange={(event) => {
-                      setSearchQuery(event.target.value);
-                      setSearchOpen(true);
-                    }}
-                    onKeyDown={handleSearchKeyDown}
-                    className="w-full pl-10 pr-10 py-2.5 bg-[#f7fbfb] rounded-xl border border-[#bdc9c7]/70 text-sm font-sans placeholder-[#6e7978] focus:outline-none focus:ring-2 focus:ring-[#00605b]/20 focus:border-[#00605b]"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      aria-label={copy.clearSearch}
-                      onClick={() => {
-                        setSearchQuery("");
-                        setSearchOpen(true);
-                      }}
-                      className="absolute right-3 top-2.5 p-1 rounded-full hover:bg-white text-[#3e4947] opacity-70 hover:opacity-100 transition-all border-none bg-transparent cursor-pointer flex items-center justify-center"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-
-                  {searchOpen && (
-                    <div className="absolute left-0 right-0 mt-2 bg-white/95 backdrop-blur-md border border-[#bdc9c7]/70 rounded-xl shadow-2xl z-[1000] max-h-72 overflow-y-auto p-1">
-                      {!searchMatches.length ? (
-                        <div className="p-3 text-xs text-[#3e4947] opacity-70 text-center">
-                          {copy.noMunicipality}
-                        </div>
-                      ) : (
-                        searchMatches.map((city, index) => {
-                          const highlighted = index === highlightedSuggestion;
-                          return (
-                            <button
-                              key={city.id}
-                              type="button"
-                              onMouseEnter={() => setHighlightedSuggestion(index)}
-                              onClick={() => pickCity(city)}
-                              className={`w-full text-left px-3 py-2.5 rounded-lg transition-colors flex justify-between items-center gap-3 text-xs font-sans cursor-pointer border-none ${
-                                highlighted ? "bg-[#f2fbff]" : "bg-transparent hover:bg-[#f2fbff]/70"
-                              }`}
-                            >
-                              <span className="min-w-0">
-                                <span className="font-mono text-[10px] text-[#6e7978] mr-2">#{city.rank}</span>
-                                <strong className="text-[#031f27]">{city.name}</strong>
-                                <span className="text-[#3e4947]/75"> ({city.provinceCode}) - {city.region}</span>
-                              </span>
-                              <span className="font-mono font-bold text-[#00605b] shrink-0">{city.totalScore.toFixed(1)}</span>
-                            </button>
-                          );
-                        })
-                      )}
-                    </div>
-                  )}
+      <div className="atlas-workspace">
+        <section className="atlas-search-panel" aria-label={copy.title}>
+          <div className="atlas-search">
+            <label htmlFor="city-search">{copy.searchLabel}</label>
+            <div className="atlas-search-field">
+              <Search size={20} aria-hidden="true" />
+              <input
+                ref={searchInputRef}
+                id="city-search"
+                type="text"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={searchOpen}
+                aria-controls={searchOpen ? "city-results" : undefined}
+                aria-activedescendant={searchOpen && searchMatches[highlightedSuggestion] ? "city-result-" + searchMatches[highlightedSuggestion].id : undefined}
+                placeholder={copy.searchPlaceholder}
+                autoComplete="off"
+                value={searchQuery}
+                onFocus={() => setSearchOpen(true)}
+                onClick={() => setSearchOpen(true)}
+                onBlur={() => setSearchOpen(false)}
+                onChange={(event) => {
+                  setSearchQuery(event.target.value);
+                  setHighlightedSuggestion(0);
+                  setSearchOpen(true);
+                }}
+                onKeyDown={handleSearchKeyDown}
+              />
+              {searchQuery && (
+                <button type="button" className="atlas-search-clear" aria-label={copy.clearSearch} onClick={() => {
+                  setSearchQuery("");
+                  setHighlightedSuggestion(0);
+                  searchInputRef.current?.focus();
+                  setSearchOpen(true);
+                }}>
+                  <X size={18} aria-hidden="true" />
+                </button>
+              )}
+              {searchOpen && (
+                <div ref={searchResultsRef} className="atlas-results">
+                  {!searchMatches.length && <p role="status">{copy.noMunicipality}</p>}
+                  <ul id="city-results" role="listbox" aria-label={copy.searchLabel}>
+                    {searchMatches.map((city, index) => (
+                      <li
+                        key={city.id}
+                        id={"city-result-" + city.id}
+                        role="option"
+                        aria-selected={index === highlightedSuggestion}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onMouseEnter={() => setHighlightedSuggestion(index)}
+                        onClick={() => pickCity(city)}
+                      >
+                        <span><strong>{city.name}</strong><small>{city.provinceCode} · {city.region}</small></span>
+                        <span>{formatDecimal(city.totalScore, language, 2)}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 md:min-w-[310px]">
-                <Select label={copy.region} value={selectedRegion} onChange={setSelectedRegion} options={regions} language={language} />
-                <Select label={copy.level} value={selectedStatus} onChange={setSelectedStatus} options={statuses} language={language} />
-              </div>
+              )}
             </div>
+          </div>
 
-            <ItalyDotMap
-              cities={citiesData}
-              activeCityId={activeCity.id}
-              colorMetric={colorMetric}
-              focusCityIds={focusCityIds}
-              language={language}
-              onSelectCity={setActiveCityId}
-            />
+          <div className="atlas-city-summary" aria-live="polite">
+            <p className="atlas-city-region">{activeCity.province} ({activeCity.provinceCode}) · {activeCity.region}</p>
+            <h2>{activeCity.name}</h2>
+            <dl className="atlas-key-values">
+              <div><dt>{copy.index}</dt><dd>{formatDecimal(activeCity.totalScore, language, 2)}</dd></div>
+              <div><dt>{copy.rank}</dt><dd>{activeCity.rank} / {formatNumber(citiesData.length, language)}</dd></div>
+              <div><dt>{copy.graduates}</dt><dd>{formatNumber(activeCity.details.diplomati, language)}</dd></div>
+            </dl>
+            <p className="atlas-city-status">{copy.level}: <strong>{statusLabel(activeCity.status, language)}</strong></p>
+          </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 pt-3 border-t border-[#bdc9c7]/25 items-start">
-              <div className="xl:col-span-8 space-y-1">
-                <h3 className="font-sans text-base font-extrabold text-[#031f27]">
-                  {copy.distribution}: {activeMetric.label}
-                </h3>
-                <p className="font-sans text-xs text-[#3e4947] leading-relaxed max-w-2xl">
-                  {activeMetric.description} {copy.highlighted} {formatNumber(focusCities.length, language)} {copy.onTotal} {formatNumber(citiesData.length, language)}; {copy.background}
-                </p>
-              </div>
+          <div className="atlas-summary-actions">
+            <button type="button" className="atlas-action" onClick={handleQuickCompare}>{copy.compare}</button>
+            <a href={assetPath((language === "en" ? "en/" : "") + "comuni/" + activeCity.id + "/")}>{copy.cityPage}</a>
+            <a className="atlas-mobile-map" href="#atlas-map">{copy.jumpToMap}</a>
+          </div>
 
-              <div className="xl:col-span-4 rounded-xl border border-[#bdc9c7]/50 bg-[#f7fbfb] p-4 space-y-3">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-[10px] uppercase font-mono font-bold text-[#3e4947]">{copy.mapScale}</p>
-                  <p className="text-[10px] font-mono text-[#6e7978]">{activeMetric.shortLabel}</p>
-                </div>
-                <div
-                  className="h-3 rounded-full border border-white shadow-inner"
-                  style={{
-                    background: `linear-gradient(90deg, #b3261e 0%, #d9822b 28%, #d9a441 50%, ${activeMetric.color} 100%)`,
-                  }}
-                />
-                <div className="flex justify-between gap-3 text-[10px] font-mono text-[#3e4947]">
-                  <span>{highlightedLegend ? metricLegendValue(metricExtent.min, colorMetric, language) : "n.d."}</span>
-                  <span className="text-right">{highlightedLegend ? metricLegendValue(metricExtent.max, colorMetric, language) : "n.d."}</span>
-                </div>
-                <p className="font-sans text-[11px] text-[#3e4947] leading-relaxed">
-                  {copy.mapText}
-                </p>
-              </div>
+          <div className="atlas-filters">
+            <Select id="atlas-region" label={copy.region} value={selectedRegion} onChange={(region) => selectFilter(region, selectedStatus)} options={regions} all={copy.allRegions} language={language} />
+            <Select id="atlas-level" label={copy.level} value={selectedStatus} onChange={(level) => selectFilter(selectedRegion, level)} options={statuses} all={copy.allLevels} language={language} />
+          </div>
+          {!focusCities.length && <p role="status" className="atlas-muted">{copy.noMunicipality}</p>}
+        </section>
+
+        <figure id="atlas-map" className="atlas-map" aria-labelledby="atlas-map-title">
+          <div className="atlas-map-heading">
+            <h2 id="atlas-map-title">{copy.distribution}</h2>
+            <div>
+              <label htmlFor="atlas-map-metric">{copy.dimensionTitle}</label>
+              <select id="atlas-map-metric" value={colorMetric} onChange={(event) => setColorMetric(event.target.value as MetricKey)}>
+                {metrics.map((metric) => <option key={metric.id} value={metric.id}>{metric.label}</option>)}
+              </select>
             </div>
-          </section>
-
-          <section className="bg-white border border-[#bdc9c7] rounded-2xl shadow-sm p-5 md:p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          </div>
+          {isCurrent && hasCoordinates && (
+            <ItalyDotMap cities={citiesData} activeCityId={activeCity.id} colorMetric={colorMetric} focusCityIds={focusCityIds}
+              language={language} onSelectCity={setActiveCityId} />
+          )}
+          {isCurrent && !hasCoordinates && <p className="atlas-map-fallback" role="status">{copy.mapError}</p>}
+          <figcaption className="atlas-map-caption">
+            <div>
+              <p>{activeMetric.description}</p>
+              <p className="atlas-muted">{copy.highlighted} {formatNumber(focusCities.length, language)} {copy.onTotal} {formatNumber(citiesData.length, language)}; {copy.background}</p>
+            </div>
+            <div className="atlas-map-legend" title={copy.mapText}>
+              <span>{copy.mapScale}</span>
+              <div aria-hidden="true" className="atlas-map-scale" style={{ background: "linear-gradient(90deg, " + legendGradient + ")" }} />
               <div>
-                <h3 className="font-sans font-extrabold text-lg text-[#031f27] flex items-center gap-2">
-                  <Building2 className="w-5 h-5 text-[#00605b]" />
-                  {copy.schoolsTitle} {activeCity.name}
-                </h3>
-                <p className="text-xs text-[#3e4947] opacity-80 mt-0.5">
-                  {copy.schoolsText}
-                </p>
-              </div>
-
-              <div className="relative w-full sm:w-72">
-                <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-[#3e4947] opacity-70" />
-                <input
-                  type="text"
-                  placeholder={copy.schoolPlaceholder}
-                  value={schoolSearchQuery}
-                  onChange={(event) => setSchoolSearchQuery(event.target.value)}
-                  className="w-full pl-8 pr-4 py-1.5 bg-[#f7fbfb] rounded-lg border border-[#bdc9c7]/60 text-xs font-sans placeholder-[#6e7978] focus:outline-none focus:ring-2 focus:ring-[#00605b]/20 focus:border-[#00605b]"
-                />
+                <span>≤ {metricLegendValue(lowest, colorMetric, language)}</span>
+                <span>≥ {metricLegendValue(highest, colorMetric, language)}</span>
               </div>
             </div>
+          </figcaption>
+        </figure>
+      </div>
 
-            {schoolsLoading ? (
-              <div className="py-16 text-center text-xs font-sans text-[#3e4947]/70 animate-pulse">{copy.loadingSchools}</div>
-            ) : filteredSchools.length === 0 ? (
-              <div className="py-8 text-center text-xs font-sans text-[#3e4947] opacity-70 border border-dashed border-[#bdc9c7] rounded-xl">
-                {copy.noSchools} {activeCity.name}.
-              </div>
-            ) : (
-              <div className="bg-[#f7fbfb]/70 rounded-xl border border-[#bdc9c7]/50 overflow-hidden">
-                <div className="max-h-[430px] overflow-y-auto overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-xs font-sans responsive-table">
-                    <thead className="sticky top-0 bg-[#f2fbff] border-b border-[#bdc9c7]/60 text-[9px] font-mono uppercase text-[#3e4947] z-10">
-                      <tr>
-                        <th className="py-3 px-4 w-[34%]">
-                          <SortHeader label={copy.school} field="scuola" activeSort={schoolSort} onSort={handleSchoolSort} />
-                        </th>
-                        <th className="py-3 px-4 w-[28%]">{copy.track}</th>
-                        <th className="py-3 px-4 text-center">
-                          <SortHeader label={copy.graduates} field="diplomati" activeSort={schoolSort} onSort={handleSchoolSort} align="center" />
-                        </th>
-                        <th className="py-3 px-4 text-center">
-                          <SortHeader label={copy.uniFga} field="uniScore" activeSort={schoolSort} onSort={handleSchoolSort} align="center" />
-                        </th>
-                        <th className="py-3 px-4 text-center">
-                          <SortHeader label={copy.workFga} field="lavScore" activeSort={schoolSort} onSort={handleSchoolSort} align="center" />
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#bdc9c7]/20">
-                      {filteredSchools.map((school, index) => (
-                        <tr key={`${school.codice}-${school.indirizzo}-${index}`} className="hover:bg-white transition-colors align-middle">
-                          <td className="py-3 px-4" data-label={copy.school}>
-                            <p className="font-bold text-[#031f27]">{school.scuola}</p>
-                            <span className="font-mono text-[9px] text-[#6e7978]">{school.codice}</span>
-                          </td>
-                          <td className="py-3 px-4 text-[#3e4947]" data-label={copy.track}>{school.indirizzo}</td>
-                          <td className="py-3 px-4 text-center font-mono text-[#031f27]" data-label={copy.graduates}>
-                            {school.diplomati > 0 ? school.diplomati : "-"}
-                          </td>
-                          <td className="py-3 px-4 text-center font-mono" data-label={copy.uniFga}>
-                            {school.uniScore !== null ? <span className="font-bold text-[#2563eb]">{school.uniScore.toFixed(1)}</span> : <span className="text-[#6e7978] opacity-60">-</span>}
-                          </td>
-                          <td className="py-3 px-4 text-center font-mono" data-label={copy.workFga}>
-                            {school.lavScore !== null ? <span className="font-bold text-[#7c3aed]">{school.lavScore.toFixed(1)}</span> : <span className="text-[#6e7978] opacity-60">-</span>}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+      <section className="atlas-section" aria-labelledby="atlas-report">
+        <div className="atlas-section-heading">
+          <h2 id="atlas-report">{copy.report} · {activeCity.name}</h2>
+          <p>{copy.dimensionIntro}</p>
+        </div>
+        <div className="atlas-metric-list">
+          {metrics.filter((metric) => metric.id !== "totalScore").map((metric) => {
+            const score = metricScore(activeCity, metric.id);
+            const delta = metricDelta(activeCity, metric.id) ?? 0;
+            return (
+              <div key={metric.id} className="atlas-metric-row">
+                <div>
+                  <h3>{metric.label} <span>· {metric.weight}</span></h3>
+                  <p>{metric.description}</p>
+                </div>
+                <div><span className="atlas-data-label">{copy.observed}</span><strong>{localizedActualValue(activeCity, metric.id, language)}</strong></div>
+                <div><span className="atlas-data-label">{copy.index}</span><strong>{formatDecimal(score, language, 2)}</strong>
+                  <p>{formatDecimal(delta, language, 2, true)} {copy.points}</p>
+                  <div className="atlas-progress" aria-hidden="true"><div style={{ width: progressWidth(score), backgroundColor: metric.color }} /></div>
                 </div>
               </div>
-            )}
-          </section>
+            );
+          })}
+        </div>
+        <p className="atlas-muted atlas-quick-reading"><strong>{copy.strongest}: {strongestMetricLabel(activeCity, language)}.</strong> {copy.workCoverageBefore} {formatDecimal(activeCity.details.workCoverage, language, 1)}{copy.workCoverageAfter}</p>
+      </section>
+
+      <section className="atlas-section" aria-labelledby="atlas-schools">
+        <div className="atlas-section-heading">
+          <h2 id="atlas-schools">{copy.schoolsTitle} {activeCity.name}</h2>
+          <p>{copy.schoolsText}</p>
+        </div>
+        <div className="atlas-school-search">
+          <label htmlFor="atlas-school-search">{copy.schoolPlaceholder}</label>
+          <input id="atlas-school-search" type="search" value={schoolSearchQuery} onChange={(event) => setSchoolSearchQuery(event.target.value)} />
         </div>
 
-        <aside className="lg:col-span-5 xl:col-span-4 space-y-6 lg:sticky lg:top-24">
-          <section className="bg-white border border-[#bdc9c7] rounded-2xl shadow-sm overflow-hidden flex flex-col">
-            <div className="p-5 md:p-6 border-b border-[#bdc9c7]/40 bg-[#f2fbff]/60">
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-start gap-3.5 min-w-0">
-                  <div className="w-12 h-12 bg-[#00605b]/10 rounded-xl flex items-center justify-center text-[#00605b] shadow-sm shrink-0 border border-[#00605b]/20">
-                    <MapPin className="w-6 h-6" />
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="font-sans text-2xl font-bold text-[#031f27] truncate">{activeCity.name}</h2>
-                    <p className="text-xs font-sans text-[#3e4947] truncate">
-                      {activeCity.province} ({activeCity.provinceCode}) - {activeCity.region}
-                    </p>
-                  </div>
-                </div>
-                <span className={`px-3 py-1.5 rounded-lg text-[10px] font-mono font-bold uppercase shrink-0 ${getStatusBadge(activeCity.status)}`}>
-                  {statusLabel(activeCity.status, language)}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3 mt-6">
-                <SummaryStat label="Rank" value={`#${activeCity.rank}`} />
-                <SummaryStat label={copy.index} value={activeCity.totalScore.toFixed(2)} />
-                <SummaryStat label={copy.graduates} value={formatNumber(activeCity.details.diplomati, language)} />
-              </div>
-            </div>
-
-            <div className="p-5 md:p-6 space-y-5">
-              <div>
-                <h3 className="font-sans font-bold text-xs uppercase text-[#031f27] flex items-center gap-1.5 mb-3">
-                  <Layers className="w-4 h-4 text-[#3e4947]" />
-                  {copy.report}
-                </h3>
-                <div className="space-y-3.5">
-                  {metrics.filter((metric) => metric.id !== "totalScore").map((metric) => {
-                    const score = metricScore(activeCity, metric.id);
-                    const delta = metricDelta(activeCity, metric.id) ?? 0;
-                    return (
-                      <div
-                        key={metric.id}
-                        className="rounded-xl border p-3.5"
-                        style={{ backgroundColor: metric.surface, borderColor: metric.border }}
-                      >
-                        <div className="flex justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="font-sans text-xs font-extrabold text-[#031f27] flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: metric.color }} />
-                              {metric.shortLabel}
-                              <span
-                                className="text-[9px] font-mono font-normal border px-1.5 py-0.5 rounded ml-1 shrink-0"
-                                style={{ backgroundColor: "#fff", borderColor: metric.border, color: metric.color }}
-                              >
-                                {metric.weight}
-                              </span>
-                            </p>
-                            <p className="font-sans text-[11px] text-[#3e4947] mt-1.5 leading-tight">{metric.description}</p>
-                            <p className="font-sans text-[11px] text-[#031f27] mt-1 font-bold">{localizedActualValue(activeCity, metric.id, language)}</p>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <p className="font-mono text-sm font-black" style={{ color: metric.color }}>{formatScore(score)}</p>
-                            <p className="font-mono text-[10px] font-bold text-[#3e4947]/90 mt-0.5">{formatDelta(delta)} {copy.points}</p>
-                          </div>
-                        </div>
-                        <div className="mt-3.5 h-1.5 bg-white rounded-full overflow-hidden border border-white/80 relative">
-                          <div
-                            className="h-full rounded-full transition-all duration-700"
-                            style={{
-                              width: progressWidth(score),
-                              backgroundColor: metric.color,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="p-4 bg-[#fff7e6] border border-[#f0d79b]/70 rounded-xl space-y-1">
-                <h4 className="font-sans font-bold text-xs text-[#031f27]">{copy.quick}</h4>
-                <p className="font-sans text-[11px] text-[#3e4947] leading-relaxed">
-                  {copy.strongest}: <strong className="text-[#00605b] font-bold">{strongestMetricLabel(activeCity, language)}</strong>.
-                  {copy.workCoverageBefore} {activeCity.details.workCoverage.toFixed(1)}{copy.workCoverageAfter}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleQuickCompare}
-                className="w-full py-3 px-4 bg-[#2563eb] hover:bg-[#0e7490] text-white font-mono text-[10px] uppercase font-bold rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm active:scale-95 hover:shadow-md"
-              >
-                <ArrowRightLeft className="w-3.5 h-3.5" />
-                {copy.compare}
-              </button>
-            </div>
-          </section>
-        </aside>
-      </div>
+        {schoolsLoading ? <p role="status">{copy.loadingSchools}</p> : schoolsFailed ? (
+          <p role="status">{copy.schoolError} <button type="button" className="atlas-text-button" onClick={() => setSchoolsAttempt((attempt) => attempt + 1)}>{UI_COPY[language].retry}</button></p>
+        ) : filteredSchools.length === 0 ? (
+          <p role="status">{copy.noSchools} {activeCity.name}.</p>
+        ) : (
+          <div className="atlas-table-region" tabIndex={0} role="region" aria-labelledby="atlas-schools">
+            <table className="atlas-school-table">
+              <thead><tr>
+                <th scope="col" aria-sort={schoolSort.field === "scuola" ? (schoolSort.direction === "asc" ? "ascending" : "descending") : undefined}>
+                  <SortHeader label={copy.school} field="scuola" activeSort={schoolSort} onSort={handleSchoolSort} />
+                </th>
+                <th scope="col">{copy.track}</th>
+                <th scope="col" aria-sort={schoolSort.field === "diplomati" ? (schoolSort.direction === "asc" ? "ascending" : "descending") : undefined}>
+                  <SortHeader label={copy.graduates} field="diplomati" activeSort={schoolSort} onSort={handleSchoolSort} />
+                </th>
+                <th scope="col" aria-sort={schoolSort.field === "uniScore" ? (schoolSort.direction === "asc" ? "ascending" : "descending") : undefined}>
+                  <SortHeader label={copy.uniFga} field="uniScore" activeSort={schoolSort} onSort={handleSchoolSort} />
+                </th>
+                <th scope="col" aria-sort={schoolSort.field === "lavScore" ? (schoolSort.direction === "asc" ? "ascending" : "descending") : undefined}>
+                  <SortHeader label={copy.workFga} field="lavScore" activeSort={schoolSort} onSort={handleSchoolSort} />
+                </th>
+              </tr></thead>
+              <tbody>
+                {filteredSchools.map((school, index) => (
+                  <tr key={school.codice + "-" + school.indirizzo + "-" + index}>
+                    <th scope="row">{school.scuola}<small>{school.codice}</small></th>
+                    <td>{school.indirizzo}</td>
+                    <td>{school.diplomati > 0 ? formatNumber(school.diplomati, language) : "—"}</td>
+                    <td>{school.uniScore !== null ? formatDecimal(school.uniScore, language, 1) : "—"}</td>
+                    <td>{school.lavScore !== null ? formatDecimal(school.lavScore, language, 1) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      <HomeView setView={setView} citiesData={citiesData} language={language} />
     </div>
   );
 }
 
-function Select({
-  label,
-  value,
-  onChange,
-  options,
-  language,
-}: {
+function Select({ id, label, value, onChange, options, all, language }: {
+  id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
   options: string[];
+  all: string;
   language: Language;
 }) {
   return (
-    <div className="min-w-0">
-      <label className="text-[10px] uppercase font-mono font-bold text-[#3e4947] block mb-1">{label}</label>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="w-full bg-[#f7fbfb] border border-[#bdc9c7]/70 rounded-xl px-3 py-2.5 text-xs font-sans text-[#3e4947] focus:outline-none focus:ring-2 focus:ring-[#00605b]/20 focus:border-[#00605b] hover:border-[#00605b] transition-all cursor-pointer"
-      >
-        {options.map((option) => (
-          <option key={option} value={option}>{statusLabel(option, language)}</option>
-        ))}
+    <div>
+      <label htmlFor={id}>{label}</label>
+      <select id={id} value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">{all}</option>
+        {options.map((option) => <option key={option} value={option}>{statusLabel(option, language)}</option>)}
       </select>
     </div>
   );
 }
 
-function DimensionCards({
-  activeCity,
-  activeMetric,
-  language,
-  metrics,
-  copy,
-  onSelectMetric,
-}: {
-  activeCity: CityData;
-  activeMetric: MetricKey;
-  language: Language;
-  metrics: ReturnType<typeof metricsFor>;
-  copy: (typeof EXPLORER_COPY)[Language];
-  onSelectMetric: (value: MetricKey) => void;
-}) {
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-3">
-      {metrics.map((metric) => {
-        const active = metric.id === activeMetric;
-        const score = metricScore(activeCity, metric.id);
-        const delta = metricDelta(activeCity, metric.id);
-
-        return (
-          <button
-            key={metric.id}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onSelectMetric(metric.id)}
-            className="group relative overflow-hidden text-left rounded-xl border p-4 transition-all cursor-pointer hover:-translate-y-0.5"
-            style={{
-              background: active ? `linear-gradient(135deg, ${metric.surface} 0%, #ffffff 64%)` : "#ffffff",
-              borderColor: active ? metric.color : metric.border,
-              boxShadow: active ? `0 0 0 2px ${metric.color}, 0 16px 34px rgba(3,31,39,0.08)` : "0 8px 18px rgba(3,31,39,0.035)",
-            }}
-          >
-            <span className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: metric.color }} />
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="font-sans text-sm font-extrabold text-[#031f27] flex items-center gap-2">
-                  <span
-                    className="w-3 h-3 rounded-full shrink-0 border-2 border-white shadow-sm"
-                    style={{ backgroundColor: metric.color }}
-                  />
-                  {metric.label}
-                </p>
-                <p className="font-sans text-[11px] text-[#3e4947] leading-relaxed mt-1.5">
-                  {metric.description}
-                </p>
-              </div>
-              <span
-                className="font-mono text-[10px] font-bold px-2 py-1 rounded shrink-0 border"
-                style={{ backgroundColor: metric.surface, borderColor: metric.border, color: metric.color }}
-              >
-                {metric.weight}
-              </span>
-            </div>
-
-            <div className="mt-4 flex items-end justify-between gap-3 border-t border-[#bdc9c7]/25 pt-3">
-              <div className="min-w-0">
-                <p className="font-mono text-[9px] uppercase text-[#6e7978]">{copy.chosenMunicipality}</p>
-                <p className="font-sans text-[11px] font-bold text-[#031f27] mt-0.5">{localizedActualValue(activeCity, metric.id, language)}</p>
-              </div>
-              <div
-                className="text-right shrink-0 rounded-lg px-2.5 py-1.5 border"
-                style={{ backgroundColor: metric.surface, borderColor: metric.border }}
-              >
-                <p className="font-mono text-base font-black" style={{ color: metric.color }}>
-                  {score.toFixed(1)}
-                </p>
-                {delta !== null && (
-                  <p className="font-mono text-[10px] font-bold text-[#3e4947]">{formatDelta(delta)}</p>
-                )}
-              </div>
-            </div>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function SortHeader({
-  label,
-  field,
-  activeSort,
-  onSort,
-  align = "left",
-}: {
+function SortHeader({ label, field, activeSort, onSort }: {
   label: string;
   field: SchoolSortField;
   activeSort: { field: SchoolSortField; direction: SortDirection };
   onSort: (field: SchoolSortField) => void;
-  align?: "left" | "center";
 }) {
-  const active = activeSort.field === field;
-  const Icon = activeSort.direction === "asc" ? ArrowUpAZ : ArrowDownAZ;
-
-  return (
-    <button
-      type="button"
-      onClick={() => onSort(field)}
-      className={`inline-flex items-center gap-1 border-none bg-transparent p-0 font-mono text-[9px] uppercase font-bold text-[#3e4947] hover:text-[#00605b] cursor-pointer ${
-        align === "center" ? "justify-center w-full" : ""
-      }`}
-    >
-      {label}
-      {active && <Icon className="w-3 h-3" />}
-    </button>
-  );
-}
-
-function SummaryStat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="bg-white border border-[#bdc9c7]/50 rounded-xl p-3 flex-1 min-w-0">
-      <p className="font-mono text-[9px] text-[#6e7978] uppercase font-bold">{label}</p>
-      <p className="font-mono text-base font-black text-[#031f27] mt-1 flex items-center gap-1 truncate">
-        {(label === "Diplomati" || label === "Graduates") && <GraduationCap className="w-4 h-4 text-[#00605b] shrink-0" />}
-        {value}
-      </p>
-    </div>
-  );
+  return <button type="button" className="atlas-text-button" onClick={() => onSort(field)}>
+    {label}{activeSort.field === field && <span aria-hidden="true"> {activeSort.direction === "asc" ? "↑" : "↓"}</span>}
+  </button>;
 }

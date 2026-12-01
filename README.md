@@ -70,7 +70,7 @@ Le cache locali vengono create in `output/cache_*` e sono escluse da Git.
 
 ## Web App
 
-La web app usa **React, TypeScript, Tailwind CSS 4 e Leaflet**. Il build di produzione scrive direttamente nella cartella `site/`, pubblicata da GitHub Pages.
+La web app usa **React, TypeScript, CSS e Leaflet**. Il build di produzione scrive direttamente nella cartella `site/`, pubblicata da GitHub Pages.
 
 ```powershell
 npm install

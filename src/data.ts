@@ -13,7 +13,7 @@ export async function loadCitiesData(): Promise<CityData[]> {
   try {
     const [indexResponse, pointsResponse] = await Promise.all([
       fetch(assetPath("data/indice-comuni.json")),
-      fetch(assetPath("data/comuni-points.geojson")),
+      fetch(assetPath("data/comuni-points.geojson")).catch(() => null),
     ]);
 
     if (!indexResponse.ok) {
@@ -21,10 +21,10 @@ export async function loadCitiesData(): Promise<CityData[]> {
     }
 
     const data = await indexResponse.json();
-    const points = pointsResponse.ok ? await pointsResponse.json() : { features: [] };
+    const points = pointsResponse?.ok ? await pointsResponse.json().catch(() => null) : null;
     const coordinatesById = new Map<string, [number, number]>();
 
-    for (const feature of points.features || []) {
+    for (const feature of points?.features || []) {
       const id = feature?.properties?.id;
       const coordinates = feature?.geometry?.coordinates;
       if (id && Array.isArray(coordinates) && coordinates.length >= 2) {

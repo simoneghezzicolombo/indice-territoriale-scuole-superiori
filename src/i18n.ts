@@ -7,34 +7,42 @@ export const UI_COPY = {
   en: {
     brandTitle: "Territorial Index",
     brandSubtitle: "Upper Secondary Schools",
+    atlasTitle: "Territorial upper secondary school index",
+    atlasIntro: "A municipal view of upper secondary outcomes: national tests, university performance and employment entry where data is available.",
     loadingTitle: "Loading the index",
     loadingText: "Reading municipal data, coordinates and school tracks covered by the sources.",
     nav: {
-      home: "Home",
-      explorer: "Explore",
+      explorer: "Atlas",
       rankings: "Rankings",
       comparison: "Compare",
       methodology: "Method",
     },
-    menuLabel: "Open menu",
-    githubTitle: "GitHub repository",
-    portfolioTitle: "Portfolio",
+    skipContent: "Skip to content",
+    navigation: "Atlas views",
+    languageLabel: "Language",
+    dataUnavailable: "The municipal index could not be loaded.",
+    retry: "Try again",
+    staticRecords: "Browse the municipal data pages",
   },
   it: {
     brandTitle: "Indice Territoriale",
     brandSubtitle: "Scuole Superiori",
+    atlasTitle: "Indice territoriale scuole superiori",
+    atlasIntro: "Una lettura comunale degli esiti delle scuole superiori: prove nazionali, università e ingresso nel lavoro dove il dato è disponibile.",
     loadingTitle: "Caricamento dell'indice",
     loadingText: "Lettura dei dati comunali, delle coordinate e degli indirizzi scolastici coperti.",
     nav: {
-      home: "Home",
-      explorer: "Esplora",
+      explorer: "Atlante",
       rankings: "Classifica",
       comparison: "Confronta",
       methodology: "Metodo",
     },
-    menuLabel: "Apri menu",
-    githubTitle: "Repository GitHub",
-    portfolioTitle: "Portfolio",
+    skipContent: "Salta al contenuto",
+    navigation: "Sezioni dell’atlante",
+    languageLabel: "Lingua",
+    dataUnavailable: "Impossibile caricare l’indice comunale.",
+    retry: "Riprova",
+    staticRecords: "Consulta le schede comunali",
   },
 } as const;
 
@@ -171,8 +179,12 @@ export function formatNumber(value: number, language: Language) {
   return value.toLocaleString(localeFor(language));
 }
 
-export function formatDelta(value: number) {
-  return `${value >= 0 ? "+" : ""}${value.toFixed(2)}`;
+export function formatDecimal(value: number, language: Language, digits: number, signed = false) {
+  return value.toLocaleString(localeFor(language), {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    signDisplay: signed ? "always" : "auto",
+  });
 }
 
 export function metricScore(city: CityData, metric: MetricKey): number {
@@ -186,24 +198,24 @@ export function metricDelta(city: CityData, metric: MetricKey): number {
 
 export function actualValue(city: CityData, metric: MetricKey, language: Language): string {
   if (language === "it") {
-    if (metric === "totalScore") return `${city.totalScore.toFixed(2)} punti finali`;
-    if (metric === "invalsi") return `${city.details.docentePct.toFixed(1)}% studenti ai traguardi`;
-    if (metric === "uniResults") return `FGA università ${city.details.uniScore.toFixed(2)}`;
+    if (metric === "totalScore") return `${formatDecimal(city.totalScore, language, 2)} punti finali`;
+    if (metric === "invalsi") return `${formatDecimal(city.details.docentePct, language, 1)}% studenti ai traguardi`;
+    if (metric === "uniResults") return `FGA università ${formatDecimal(city.details.uniScore, language, 2)}`;
     if (metric === "workOutcomes") {
-      return city.details.lavoroScore === null ? "dato lavoro non disponibile" : `FGA lavoro ${city.details.lavoroScore.toFixed(2)}`;
+      return city.details.lavoroScore === null ? "dato lavoro non disponibile" : `FGA lavoro ${formatDecimal(city.details.lavoroScore, language, 2)}`;
     }
-    if (metric === "uniAccess") return `${city.details.immatricolazionePct.toFixed(1)}% immatricolati`;
-    return `${city.details.continuitaPct.toFixed(1)}% continuità`;
+    if (metric === "uniAccess") return `${formatDecimal(city.details.immatricolazionePct, language, 1)}% immatricolati`;
+    return `${formatDecimal(city.details.continuitaPct, language, 1)}% continuità`;
   }
 
-  if (metric === "totalScore") return `${city.totalScore.toFixed(2)} final points`;
-  if (metric === "invalsi") return `${city.details.docentePct.toFixed(1)}% at expected level`;
-  if (metric === "uniResults") return `University FGA ${city.details.uniScore.toFixed(2)}`;
+  if (metric === "totalScore") return `${formatDecimal(city.totalScore, language, 2)} final points`;
+  if (metric === "invalsi") return `${formatDecimal(city.details.docentePct, language, 1)}% at expected level`;
+  if (metric === "uniResults") return `University FGA ${formatDecimal(city.details.uniScore, language, 2)}`;
   if (metric === "workOutcomes") {
-    return city.details.lavoroScore === null ? "employment data unavailable" : `Employment FGA ${city.details.lavoroScore.toFixed(2)}`;
+    return city.details.lavoroScore === null ? "employment data unavailable" : `Employment FGA ${formatDecimal(city.details.lavoroScore, language, 2)}`;
   }
-  if (metric === "uniAccess") return `${city.details.immatricolazionePct.toFixed(1)}% enrolled`;
-  return `${city.details.continuitaPct.toFixed(1)}% persistence`;
+  if (metric === "uniAccess") return `${formatDecimal(city.details.immatricolazionePct, language, 1)}% enrolled`;
+  return `${formatDecimal(city.details.continuitaPct, language, 1)}% persistence`;
 }
 
 export function strongestMetricLabel(city: CityData, language: Language) {
