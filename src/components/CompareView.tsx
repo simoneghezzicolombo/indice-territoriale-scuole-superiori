@@ -4,10 +4,11 @@ import { CityData, Language, MetricKey } from "../types";
 
 interface CompareViewProps {
   language: Language;
-  cityAName: string;
-  cityBName: string;
-  setCityA: (name: string) => void;
-  setCityB: (name: string) => void;
+  cityA: CityData;
+  cityB: CityData;
+  setCityA: (id: string) => void;
+  setCityB: (id: string) => void;
+  setPair: (a: string, b: string) => void;
   openExplorerCity: (cityId: string) => void;
   citiesData: CityData[];
 }
@@ -32,6 +33,7 @@ const COMPARE_COPY = {
     gapSuffix: "punti di distanza.",
     note:
       "I punti indice servono per il confronto. Sotto le barre trovi i dati reali: percentuali, FGA universitario o FGA lavoro.",
+    quickPairs: "Confronti rapidi",
     points: "punti",
   },
   en: {
@@ -53,9 +55,16 @@ const COMPARE_COPY = {
     gapSuffix: "points apart.",
     note:
       "Index points support comparison. The labels below the bars show the real values: percentages, university FGA or employment FGA.",
+    quickPairs: "Quick comparisons",
     points: "points",
   },
 } as const;
+
+const QUICK_COMPARE_PAIRS = [
+  { a: "merate-lecco", b: "milano-milano", label: "Merate / Milano" },
+  { a: "milano-milano", b: "roma-roma", label: "Milano / Roma" },
+  { a: "bologna-bologna", b: "napoli-napoli", label: "Bologna / Napoli" },
+] as const;
 
 function metricScore(city: CityData, metric: MetricKey): number {
   return city[metric];
@@ -68,18 +77,16 @@ function metricDelta(city: CityData, metric: MetricKey): number {
 
 export default function CompareView({
   language,
-  cityAName,
-  cityBName,
+  cityA,
+  cityB,
   setCityA,
   setCityB,
+  setPair,
   openExplorerCity,
   citiesData,
 }: CompareViewProps) {
   const copy = COMPARE_COPY[language];
   const metrics = metricsFor(language);
-  const cityA = useMemo(() => citiesData.find((c) => c.name === cityAName) || citiesData[0], [cityAName, citiesData]);
-  const cityB = useMemo(() => citiesData.find((c) => c.name === cityBName) || citiesData[1] || citiesData[0], [cityBName, citiesData]);
-
   const summary = useMemo(() => {
     const diff = cityA.totalScore - cityB.totalScore;
     const leader = diff >= 0 ? cityA : cityB;
@@ -116,6 +123,14 @@ export default function CompareView({
           <CityHeader city={cityB} language={language} copy={copy} onOpen={() => openExplorerCity(cityB.id)} />
         </div>
       </div>
+      <div className="atlas-quick-cities" aria-label={copy.quickPairs}>
+        <span className="atlas-muted">{copy.quickPairs}:</span>
+        {QUICK_COMPARE_PAIRS.map((pair) => (
+          <button key={pair.label} type="button" className="atlas-text-button"
+            aria-pressed={(cityA.id === pair.a && cityB.id === pair.b) || (cityA.id === pair.b && cityB.id === pair.a)}
+            onClick={() => setPair(pair.a, pair.b)}>{pair.label}</button>
+        ))}
+      </div>
       <p className="atlas-muted atlas-compare-note">{copy.note}</p>
       {metrics.map((metric) => (
         <CompareRow key={metric.id} definition={metric} cityA={cityA} cityB={cityB} language={language} copy={copy} />
@@ -134,7 +149,7 @@ function CityPicker({ label, city, options, copy, onPick }: {
   city: CityData;
   options: CityData[];
   copy: (typeof COMPARE_COPY)[Language];
-  onPick: (name: string) => void;
+  onPick: (id: string) => void;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -172,7 +187,7 @@ function CityPicker({ label, city, options, copy, onPick }: {
         </div>
         {matches.length ? (
           <ul>{matches.slice(0, 20).map((option) => <li key={option.id}>
-            <button type="button" onClick={() => { onPick(option.name); close(); }}>{option.name} ({option.provinceCode})</button>
+            <button type="button" onClick={() => { onPick(option.id); close(); }}>{option.name} ({option.provinceCode})</button>
           </li>)}</ul>
         ) : <p role="status">{copy.noMatches}</p>}
       </div>}
@@ -222,7 +237,7 @@ function CompareRow({ definition, cityA, cityB, language, copy }: {
             <div key={index}>
               <p>{city.name}</p>
               <p><strong>{formatDecimal(score, language, 2)}</strong> · {formatDecimal(metricDelta(city, metric), language, 2, true)} {copy.points}</p>
-              <div className="atlas-progress" aria-hidden="true"><div style={{ width: width(score), backgroundColor: index === 0 ? "#007a5e" : "#2563eb" }} /></div>
+              <div className="atlas-progress" aria-hidden="true"><div style={{ width: width(score), backgroundColor: index === 0 ? "var(--atlas-accent)" : "var(--atlas-focus)" }} /></div>
               <p className="atlas-muted">{localizedActualValue(city, metric, language)}</p>
             </div>
           );

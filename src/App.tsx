@@ -9,19 +9,24 @@ import MethodologyView from "./components/MethodologyView";
 import Navbar from "./components/Navbar";
 import RankingsView from "./components/RankingsView";
 
-function readLocation() {
+type Comparison = { a: string | null; b: string | null };
+type AtlasRoute = { language: Language; view: ViewType; cityId: string | null; comparison: Comparison };
+
+function readLocation(): AtlasRoute {
   const { pathname, search } = window.location;
   const params = new URLSearchParams(search);
-  const language: Language = params.get("lang") === "en" || (params.get("lang") !== "it" && pathname.includes("/en/")) ? "en" : "it";
+  const language = params.get("lang") === "en" || (params.get("lang") !== "it" && pathname.includes("/en/")) ? "en" : "it";
   const view = params.get("view");
   return {
     language,
-    view: (view === "rankings" || view === "comparison" || view === "methodology" ? view : "explorer") as ViewType,
+    view: view === "rankings" || view === "comparison" || view === "methodology" ? view : "explorer",
     cityId: params.get("comune"),
+    comparison: { a: params.get("a"), b: params.get("b") },
   };
 }
 
-function atlasUrl(language: Language, view: ViewType, cityId: string | null) {
+function atlasUrl(route: AtlasRoute) {
+  const { language, view, cityId, comparison } = route;
   const url = new URL(window.location.href);
   url.pathname = assetPath(language === "en" ? "en/" : "");
   url.searchParams.set("lang", language);
@@ -32,7 +37,19 @@ function atlasUrl(language: Language, view: ViewType, cityId: string | null) {
   }
   if (cityId) url.searchParams.set("comune", cityId);
   else url.searchParams.delete("comune");
+  for (const key of ["a", "b"] as const) {
+    const value = comparison[key];
+    if (view === "comparison" && value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+  }
   return url.pathname + url.search + url.hash;
+}
+
+function resolveComparison(cities: CityData[], comparison: Comparison, legacyCityId: string | null) {
+  const a = cities.find((city) => city.id === (comparison.a ?? legacyCityId)) || cities[0];
+  const b = cities.find((city) => city.id === comparison.b && city.id !== a.id)
+    || cities.find((city) => city.id !== a.id) || a;
+  return { a, b };
 }
 
 export default function App() {
@@ -41,10 +58,9 @@ export default function App() {
   const [citiesData, setCitiesData] = useState<CityData[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [cityAName, setCityAName] = useState("Fossano");
-  const [cityBName, setCityBName] = useState("Merate");
   const mainRef = useRef<HTMLElement>(null);
-  const { view: currentView, language, cityId } = route;
+  const { view: currentView, language, cityId, comparison } = route;
+  const cityPair = citiesData?.length ? resolveComparison(citiesData, comparison, cityId) : null;
   const copy = UI_COPY[language];
   const prefix = language === "en" ? "en/" : "";
 
@@ -72,57 +88,77 @@ export default function App() {
       if (cancelled) return;
       setCitiesData(data);
       setIsLoading(false);
-      if (data.length >= 2) {
-        setCityAName(data[0].name);
-        setCityBName(data[1].name);
-      }
     });
     return () => { cancelled = true; };
   }, [loadAttempt]);
 
-  const setView = (view: ViewType, nextCityId = cityId) => {
-    if (view === currentView && nextCityId === cityId) return;
-    if (view === "rankings") setShowRankings(true);
-    const url = atlasUrl(language, view, nextCityId);
+  useEffect(() => {
+    if (currentView !== "comparison" || !citiesData?.length) return;
+    const pair = resolveComparison(citiesData, route.comparison, cityId);
+    if (pair.a.id === route.comparison.a && pair.b.id === route.comparison.b) return;
+    const normalized = { ...route, comparison: { a: pair.a.id, b: pair.b.id } };
+    window.history.replaceState(null, "", atlasUrl(normalized));
+    setRoute(normalized);
+  }, [citiesData, cityId, currentView, route]);
+
+  const routeForView = (view: ViewType) => ({
+    ...route,
+    view,
+    comparison: view === "comparison" && cityPair ? { a: cityPair.a.id, b: cityPair.b.id } : comparison,
+  });
+
+  const navigate = (nextRoute: AtlasRoute, replace = false) => {
+    if (nextRoute.view === "rankings") setShowRankings(true);
+    const url = atlasUrl(nextRoute);
     if (url !== window.location.pathname + window.location.search + window.location.hash) {
-      window.history.pushState(null, "", url);
+      if (replace) window.history.replaceState(null, "", url);
+      else window.history.pushState(null, "", url);
     }
-    setRoute({ view, language, cityId: nextCityId });
-    if (view !== currentView) {
+    setRoute(nextRoute);
+    if (nextRoute.view !== currentView) {
       window.scrollTo(0, 0);
       window.requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: true }));
     }
   };
 
+  const setView = (view: ViewType) => {
+    if (view !== currentView) navigate(routeForView(view));
+  };
+
   const setLanguage = (nextLanguage: Language) => {
-    if (language === nextLanguage) return;
-    window.history.pushState(null, "", atlasUrl(nextLanguage, currentView, cityId));
-    setRoute({ ...route, language: nextLanguage });
+    if (language !== nextLanguage) navigate({ ...route, language: nextLanguage });
   };
 
   const setActiveCity = (nextCityId: string) => {
-    if (cityId === nextCityId) return;
-    window.history.replaceState(null, "", atlasUrl(language, currentView, nextCityId));
-    setRoute({ ...route, cityId: nextCityId });
+    if (cityId !== nextCityId) navigate({ ...route, cityId: nextCityId }, true);
   };
 
-  const setSelectedCompareCity = (cityName: string, target: "A" | "B") => {
-    const alternative = citiesData?.find((city) => city.name !== cityName)?.name;
-    if (target === "A") {
-      setCityAName(cityName);
-      if (cityName === cityBName && alternative) setCityBName(alternative);
-    } else {
-      setCityBName(cityName);
-      if (cityName === cityAName && alternative) setCityAName(alternative);
+  const openExplorerCity = (nextCityId: string) => navigate({ ...route, view: "explorer", cityId: nextCityId });
+
+  const openComparison = (targetCityId: string) => {
+    if (!citiesData?.length) return;
+    const a = citiesData.find((city) => city.id === targetCityId);
+    if (!a) return;
+    const pair = resolveComparison(citiesData, { a: a.id, b: comparison.b }, null);
+    navigate({ ...route, view: "comparison", comparison: { a: pair.a.id, b: pair.b.id } });
+  };
+
+  const setComparisonCity = (side: "a" | "b", nextCityId: string) => {
+    if (comparison[side] !== nextCityId) {
+      navigate({ ...route, comparison: { ...comparison, [side]: nextCityId } });
     }
   };
 
-  const openExplorerCity = (nextCityId: string) => setView("explorer", nextCityId);
+  const setComparisonPair = (a: string, b: string) => {
+    if (comparison.a !== a || comparison.b !== b) {
+      navigate({ ...route, view: "comparison", comparison: { a, b } });
+    }
+  };
 
   return (
     <div className="atlas-app">
       <a className="atlas-skip" href="#atlas-content">{copy.skipContent}</a>
-      <Navbar currentView={currentView} setView={setView} language={language} setLanguage={setLanguage} hrefFor={(view) => atlasUrl(language, view, cityId)} />
+      <Navbar currentView={currentView} setView={setView} language={language} setLanguage={setLanguage} hrefFor={(view) => atlasUrl(routeForView(view))} />
       <main id="atlas-content" className="atlas-shell atlas-main" tabIndex={-1} ref={mainRef}>
         {currentView === "methodology" && <MethodologyView language={language} />}
         {!citiesData?.length && currentView !== "methodology" && (
@@ -143,23 +179,18 @@ export default function App() {
         {!!citiesData?.length && (
           <>
             <div hidden={currentView !== "explorer"}>
-              <ExplorerView
-                isCurrent={currentView === "explorer"}
-                language={language}
-                setView={setView}
-                setSelectedCompareCity={setSelectedCompareCity}
-                citiesData={citiesData}
-                activeCityId={cityId}
-                setActiveCityId={setActiveCity}
-              />
+              <ExplorerView isCurrent={currentView === "explorer"} language={language} setView={setView} openComparison={openComparison}
+                citiesData={citiesData} activeCityId={cityId} setActiveCityId={setActiveCity} />
             </div>
             {showRankings && (
               <div hidden={currentView !== "rankings"}>
-                <RankingsView language={language} setView={setView} setSelectedCompareCity={setSelectedCompareCity} openExplorerCity={openExplorerCity} citiesData={citiesData} />
+                <RankingsView language={language} openComparison={openComparison} openExplorerCity={openExplorerCity} citiesData={citiesData} />
               </div>
             )}
-            {currentView === "comparison" && (
-              <CompareView language={language} cityAName={cityAName} cityBName={cityBName} setCityA={setCityAName} setCityB={setCityBName} openExplorerCity={openExplorerCity} citiesData={citiesData} />
+            {currentView === "comparison" && cityPair && (
+              <CompareView language={language} cityA={cityPair.a} cityB={cityPair.b}
+                setCityA={(id) => setComparisonCity("a", id)} setCityB={(id) => setComparisonCity("b", id)}
+                setPair={setComparisonPair} openExplorerCity={openExplorerCity} citiesData={citiesData} />
             )}
           </>
         )}

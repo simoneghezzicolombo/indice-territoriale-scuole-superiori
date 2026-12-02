@@ -1,5 +1,5 @@
 import { SCORE_LEVELS } from "../data";
-import { formatDecimal, formatNumber, metricsFor, statusLabel } from "../i18n";
+import { formatNumber, metricsFor, statusLabel } from "../i18n";
 import { CityData, Language, ViewType } from "../types";
 
 interface HomeViewProps {
@@ -72,28 +72,12 @@ export default function HomeView({ setView, citiesData, language }: HomeViewProp
           </div>
         ))}
       </dl>
-      <div className="atlas-overview-columns">
-        <section>
-          <h3>{language === "it" ? "Primi cinque comuni" : "Top five municipalities"}</h3>
-          <ol className="atlas-top-five">
-            {citiesData.slice(0, 5).map((city) => (
-              <li key={city.id}>
-                <span>{city.rank}.</span>
-                <span>{city.name}</span>
-                <span className="atlas-progress" aria-hidden="true"><span style={{ width: Math.min(100, Math.max(16, ((city.totalScore - 90) * 5.2 / 155) * 100)) + "%" }} /></span>
-                <strong>{formatDecimal(city.totalScore, language, 1)}</strong>
-              </li>
-            ))}
-          </ol>
-          <button type="button" className="atlas-text-button" onClick={() => setView("rankings")}>{language === "it" ? "Apri la classifica" : "Open rankings"}</button>
-        </section>
-        <section>
-          <h3>{copy.scoreTitle}</h3>
-          <dl className="atlas-score-levels">
-            {SCORE_LEVELS.map((level) => <div key={level.label}><dt>{statusLabel(level.label, language)}</dt><dd>{level.range}</dd></div>)}
-          </dl>
-        </section>
-      </div>
+      <section className="atlas-score-guide">
+        <h3>{copy.scoreTitle}</h3>
+        <dl className="atlas-score-levels">
+          {SCORE_LEVELS.map((level) => <div key={level.label}><dt>{statusLabel(level.label, language)}</dt><dd>{level.range}</dd></div>)}
+        </dl>
+      </section>
       <details className="atlas-method-summary">
         <summary>{copy.includeTitle}</summary>
         <ul className="atlas-method-items">

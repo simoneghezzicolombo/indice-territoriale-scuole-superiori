@@ -1,11 +1,10 @@
 import { useMemo, useState } from "react";
 import { formatDecimal, formatNumber, metricsFor, statusLabel, strongestMetricLabel, ZONE_COPY } from "../i18n";
-import { CityData, Language, MetricKey, ViewType } from "../types";
+import { CityData, Language, MetricKey } from "../types";
 
 interface RankingsViewProps {
   language: Language;
-  setView: (view: ViewType) => void;
-  setSelectedCompareCity: (cityName: string, target: "A" | "B") => void;
+  openComparison: (cityId: string) => void;
   openExplorerCity: (cityId: string) => void;
   citiesData: CityData[];
 }
@@ -76,7 +75,7 @@ function metricDelta(city: CityData, metric: MetricKey): string {
   return `${value >= 0 ? "+" : ""}${value.toFixed(2)}`;
 }
 
-export default function RankingsView({ language, setView, setSelectedCompareCity, openExplorerCity, citiesData }: RankingsViewProps) {
+export default function RankingsView({ language, openComparison, openExplorerCity, citiesData }: RankingsViewProps) {
   const copy = RANKINGS_COPY[language];
   const metrics = metricsFor(language);
   const [searchTerm, setSearchTerm] = useState("");
@@ -208,10 +207,7 @@ export default function RankingsView({ language, setView, setSelectedCompareCity
                 <td>{formatDecimal(Number(metricDelta(city, activeMetric)), language, 2, true)}</td>
                 <td>{statusLabel(city.status, language)}</td>
                 <td>
-                  <button type="button" className="atlas-text-button" aria-label={copy.compareTitle + ": " + city.name} onClick={() => {
-                    setSelectedCompareCity(city.name, "A");
-                    setView("comparison");
-                  }}>{copy.compareShort}</button>
+                  <button type="button" className="atlas-text-button" aria-label={copy.compareTitle + ": " + city.name} onClick={() => openComparison(city.id)}>{copy.compareShort}</button>
                 </td>
               </tr>
             ))}

@@ -49,10 +49,10 @@ function metricColor(metric: MetricKey): string {
 export function mapColorStops(metric: MetricKey) {
   const high = metricColor(metric);
   return [
-    { value: 80, color: "#b3261e" },
-    { value: 92, color: "#d9822b" },
-    { value: 100, color: "#d9a441" },
-    { value: 108, color: mix("#d9a441", high, 0.72) },
+    { value: 80, color: "#a62119" },
+    { value: 92, color: "#c46516" },
+    { value: 100, color: "#be8118" },
+    { value: 108, color: mix("#be8118", high, 0.72) },
     { value: 122, color: high },
   ];
 }

@@ -18,7 +18,7 @@ interface ExplorerViewProps {
   isCurrent: boolean;
   language: Language;
   setView: (view: ViewType) => void;
-  setSelectedCompareCity: (cityName: string, target: "A" | "B") => void;
+  openComparison: (cityId: string) => void;
   citiesData: CityData[];
   activeCityId: string | null;
   setActiveCityId: (cityId: string) => void;
@@ -48,6 +48,12 @@ const EXPLORER_COPY = {
   it: {
     title: "Esplora i comuni",
     rank: "Posizione",
+    mapArea: "Tutta Italia",
+    matches: "comuni",
+    topFive: "I primi cinque",
+    topFiveLabel: "Posizione nazionale · indice complessivo",
+    rankingLink: "Classifica completa",
+    mapSelection: "Comune selezionato",
     cityPage: "Scheda comunale",
     jumpToMap: "Vai alla mappa",
     observed: "Dato osservato",
@@ -58,6 +64,7 @@ const EXPLORER_COPY = {
       "L'indice complessivo e le cinque dimensioni spiegano da dove arriva il risultato del comune. Selezionane una per aggiornare mappa, legenda e lettura della scheda.",
     searchLabel: "Cerca un comune",
     searchPlaceholder: "Es. Merate",
+    quickExamples: "Esempi",
     clearSearch: "Cancella ricerca",
     noMunicipality: "Nessun comune trovato con i filtri attivi.",
     region: "Regione",
@@ -92,6 +99,12 @@ const EXPLORER_COPY = {
   en: {
     title: "Explore municipalities",
     rank: "Rank",
+    mapArea: "All Italy",
+    matches: "municipalities",
+    topFive: "The top five",
+    topFiveLabel: "National rank · overall index",
+    rankingLink: "Full rankings",
+    mapSelection: "Selected municipality",
     cityPage: "Municipal data page",
     jumpToMap: "Go to map",
     observed: "Observed value",
@@ -102,6 +115,7 @@ const EXPLORER_COPY = {
       "The overall index and five dimensions explain where the municipal result comes from. Select one to update the map, legend and report card.",
     searchLabel: "Search for a municipality",
     searchPlaceholder: "E.g. Merate",
+    quickExamples: "Examples",
     clearSearch: "Clear search",
     noMunicipality: "No municipality matches the active filters.",
     region: "Region",
@@ -162,7 +176,7 @@ export default function ExplorerView({
   isCurrent,
   language,
   setView,
-  setSelectedCompareCity,
+  openComparison,
   citiesData,
   activeCityId,
   setActiveCityId,
@@ -171,7 +185,7 @@ export default function ExplorerView({
   const metrics = metricsFor(language);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
-  const [highlightedSuggestion, setHighlightedSuggestion] = useState(0);
+  const [highlightedSuggestion, setHighlightedSuggestion] = useState(-1);
   const [selectedRegion, setSelectedRegion] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("");
   const [colorMetric, setColorMetric] = useState<MetricKey>("totalScore");
@@ -187,6 +201,7 @@ export default function ExplorerView({
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const searchResultsRef = useRef<HTMLDivElement | null>(null);
+  const cityHeadingRef = useRef<HTMLHeadingElement | null>(null);
 
   const regions = useMemo(() => Array.from(new Set(citiesData.map((city) => city.region))).sort(), [citiesData]);
   const statuses = useMemo(() => Array.from(new Set(citiesData.map((city) => city.status))), [citiesData]);
@@ -209,7 +224,7 @@ export default function ExplorerView({
   const selectFilter = (region: string, status: string) => {
     setSelectedRegion(region);
     setSelectedStatus(status);
-    setHighlightedSuggestion(0);
+    setHighlightedSuggestion(-1);
     const matches = (city: CityData) => (!region || city.region === region) && (!status || city.status === status);
     if (!matches(activeCity)) {
       const first = citiesData.find(matches);
@@ -292,14 +307,14 @@ export default function ExplorerView({
     setActiveCityId(city.id);
     setSearchQuery("");
     setSearchOpen(false);
-    setHighlightedSuggestion(0);
+    setHighlightedSuggestion(-1);
   };
 
   const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape" && searchOpen) {
       event.preventDefault();
       setSearchOpen(false);
-      setHighlightedSuggestion(0);
+      setHighlightedSuggestion(-1);
       return;
     }
     if (!searchMatches.length) return;
@@ -311,7 +326,7 @@ export default function ExplorerView({
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setSearchOpen(true);
-      setHighlightedSuggestion((current) => Math.max(0, current - 1));
+      setHighlightedSuggestion((current) => current < 0 ? searchMatches.length - 1 : Math.max(0, current - 1));
     } else if (event.key === "Enter") {
       event.preventDefault();
       pickCity(searchMatches[highlightedSuggestion] || searchMatches[0]);
@@ -325,13 +340,12 @@ export default function ExplorerView({
     }));
   };
 
-  const handleQuickCompare = () => {
-    setSelectedCompareCity(activeCity.name, "A");
-    const secondCity = citiesData.find((city) => city.id !== activeCity.id) || activeCity;
-    setSelectedCompareCity(secondCity.name, "B");
-    setView("comparison");
+  const selectFromRanking = (cityId: string) => {
+    setActiveCityId(cityId);
+    if (window.matchMedia("(max-width: 680px)").matches) {
+      window.requestAnimationFrame(() => cityHeadingRef.current?.focus());
+    }
   };
-
 
   const hasCoordinates = useMemo(() => citiesData.some((city) => city.coordinates), [citiesData]);
   const stops = mapColorStops(colorMetric);
@@ -371,7 +385,7 @@ export default function ExplorerView({
                 onBlur={() => setSearchOpen(false)}
                 onChange={(event) => {
                   setSearchQuery(event.target.value);
-                  setHighlightedSuggestion(0);
+                  setHighlightedSuggestion(-1);
                   setSearchOpen(true);
                 }}
                 onKeyDown={handleSearchKeyDown}
@@ -379,7 +393,7 @@ export default function ExplorerView({
               {searchQuery && (
                 <button type="button" className="atlas-search-clear" aria-label={copy.clearSearch} onClick={() => {
                   setSearchQuery("");
-                  setHighlightedSuggestion(0);
+                  setHighlightedSuggestion(-1);
                   searchInputRef.current?.focus();
                   setSearchOpen(true);
                 }}>
@@ -408,11 +422,24 @@ export default function ExplorerView({
                 </div>
               )}
             </div>
+            <div className="atlas-quick-cities" aria-label={copy.quickExamples}>
+              <span className="atlas-muted">{copy.quickExamples}:</span>
+              {[
+                { id: "merate-lecco", label: "Merate" },
+                { id: "milano-milano", label: "Milano" },
+                { id: "bologna-bologna", label: "Bologna" },
+                { id: "napoli-napoli", label: "Napoli" },
+              ].map((example) => (
+                <button key={example.id} type="button" className="atlas-text-button"
+                  aria-pressed={activeCity.id === example.id}
+                  onClick={() => selectFromRanking(example.id)}>{example.label}</button>
+              ))}
+            </div>
           </div>
 
           <div className="atlas-city-summary" aria-live="polite">
             <p className="atlas-city-region">{activeCity.province} ({activeCity.provinceCode}) · {activeCity.region}</p>
-            <h2>{activeCity.name}</h2>
+            <h2 ref={cityHeadingRef} tabIndex={-1}>{activeCity.name}</h2>
             <dl className="atlas-key-values">
               <div><dt>{copy.index}</dt><dd>{formatDecimal(activeCity.totalScore, language, 2)}</dd></div>
               <div><dt>{copy.rank}</dt><dd>{activeCity.rank} / {formatNumber(citiesData.length, language)}</dd></div>
@@ -422,21 +449,21 @@ export default function ExplorerView({
           </div>
 
           <div className="atlas-summary-actions">
-            <button type="button" className="atlas-action" onClick={handleQuickCompare}>{copy.compare}</button>
+            <button type="button" className="atlas-action" onClick={() => openComparison(activeCity.id)}>{copy.compare}</button>
             <a href={assetPath((language === "en" ? "en/" : "") + "comuni/" + activeCity.id + "/")}>{copy.cityPage}</a>
             <a className="atlas-mobile-map" href="#atlas-map">{copy.jumpToMap}</a>
           </div>
 
-          <div className="atlas-filters">
-            <Select id="atlas-region" label={copy.region} value={selectedRegion} onChange={(region) => selectFilter(region, selectedStatus)} options={regions} all={copy.allRegions} language={language} />
-            <Select id="atlas-level" label={copy.level} value={selectedStatus} onChange={(level) => selectFilter(selectedRegion, level)} options={statuses} all={copy.allLevels} language={language} />
-          </div>
-          {!focusCities.length && <p role="status" className="atlas-muted">{copy.noMunicipality}</p>}
         </section>
 
         <figure id="atlas-map" className="atlas-map" aria-labelledby="atlas-map-title">
           <div className="atlas-map-heading">
             <h2 id="atlas-map-title">{copy.distribution}</h2>
+            <p>{selectedRegion || copy.mapArea} · {formatNumber(focusCities.length, language)} {copy.matches}</p>
+          </div>
+          <div className="atlas-map-tools">
+            <Select id="atlas-region" label={copy.region} value={selectedRegion} onChange={(region) => selectFilter(region, selectedStatus)} options={regions} all={copy.allRegions} language={language} />
+            <Select id="atlas-level" label={copy.level} value={selectedStatus} onChange={(level) => selectFilter(selectedRegion, level)} options={statuses} all={copy.allLevels} language={language} />
             <div>
               <label htmlFor="atlas-map-metric">{copy.dimensionTitle}</label>
               <select id="atlas-map-metric" value={colorMetric} onChange={(event) => setColorMetric(event.target.value as MetricKey)}>
@@ -444,6 +471,7 @@ export default function ExplorerView({
               </select>
             </div>
           </div>
+          {!focusCities.length && <p role="status" className="atlas-map-empty">{copy.noMunicipality}</p>}
           {isCurrent && hasCoordinates && (
             <ItalyDotMap cities={citiesData} activeCityId={activeCity.id} colorMetric={colorMetric} focusCityIds={focusCityIds}
               language={language} onSelectCity={setActiveCityId} />
@@ -451,7 +479,7 @@ export default function ExplorerView({
           {isCurrent && !hasCoordinates && <p className="atlas-map-fallback" role="status">{copy.mapError}</p>}
           <figcaption className="atlas-map-caption">
             <div>
-              <p>{activeMetric.description}</p>
+              <p><strong>{copy.mapSelection}: {activeCity.name}.</strong> {activeMetric.description}</p>
               <p className="atlas-muted">{copy.highlighted} {formatNumber(focusCities.length, language)} {copy.onTotal} {formatNumber(citiesData.length, language)}; {copy.background}</p>
             </div>
             <div className="atlas-map-legend" title={copy.mapText}>
@@ -464,6 +492,27 @@ export default function ExplorerView({
             </div>
           </figcaption>
         </figure>
+
+        <section className="atlas-ranking-preview" aria-labelledby="atlas-preview-title">
+          <div className="atlas-preview-heading">
+            <h2 id="atlas-preview-title">{copy.topFive}</h2>
+            <button type="button" className="atlas-text-button" onClick={() => setView("rankings")}>{copy.rankingLink}</button>
+          </div>
+          <p>{copy.topFiveLabel}{selectedRegion ? " · " + selectedRegion : ""}</p>
+          <ol className="atlas-top-five">
+            {focusCities.slice(0, 5).map((city) => (
+              <li key={city.id}>
+                <button type="button" aria-pressed={city.id === activeCity.id} onClick={() => selectFromRanking(city.id)}>
+                  <span>{city.rank}.</span>
+                  <span>{city.name}</span>
+                  <span className="atlas-progress" aria-hidden="true"><span style={{ width: Math.min(100, Math.max(38, (city.totalScore - 90) * 5.2) / 155 * 100) + "%" }} /></span>
+                  <strong>{formatDecimal(city.totalScore, language, 2)}</strong>
+                </button>
+              </li>
+            ))}
+          </ol>
+          {!focusCities.length && <p className="atlas-muted">{copy.noMunicipality}</p>}
+        </section>
       </div>
 
       <section className="atlas-section" aria-labelledby="atlas-report">
