@@ -91,6 +91,12 @@ body { margin: 0; font: 16px/1.5 var(--font-sans); }
 .atlas-results li > span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .95rem; }
 .atlas-city-summary { padding: 18px 16px 13px; background: var(--atlas-soft); border-block: 1px solid var(--atlas-highlight); }
 .atlas-city-region, .atlas-city-status { font-size: .9rem; color: var(--atlas-muted); }
+.atlas-index-change { margin-top: 6px; font-size: .85rem; color: var(--atlas-muted); font-variant-numeric: tabular-nums; }
+.atlas-change-value { display: inline-flex; gap: 3px; align-items: center; vertical-align: middle; white-space: nowrap; }
+.atlas-change-value[data-sign="1"] { color: #236449; }
+.atlas-change-value[data-sign="-1"] { color: #9c3d32; }
+.atlas-change-value[data-sign="0"] { color: var(--atlas-muted); }
+.atlas-change-reference { white-space: nowrap; }
 .atlas-city-summary h2 { margin: 2px 0 12px; font-size: clamp(1.8rem, 3.5vw, 2.8rem); font-weight: 720; letter-spacing: -.035em; }
 .atlas-key-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 13px; }
 .atlas-key-values dt, .atlas-data-label { display: block; color: var(--atlas-muted); font-size: .85rem; }
@@ -215,6 +221,7 @@ body { margin: 0; font: 16px/1.5 var(--font-sans); }
 }
 .atlas-rank-tools { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, .75fr) minmax(0, 1fr) auto; gap: 14px; align-items: end; padding-block: 15px; border-block: 1px solid var(--atlas-rule); }
 .atlas-rank-count, .atlas-download-status { padding: 10px 0; font-size: .9rem; }
+.atlas-rank-change-note { margin: 0 0 10px; font-size: .88rem; }
 .atlas-download-status { color: var(--atlas-accent); }
 .atlas-rank-table { min-width: 720px; }
 .atlas-rank-table tbody tr:hover { background: var(--atlas-soft); }

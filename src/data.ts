@@ -7,7 +7,7 @@ export function assetPath(path: string): string {
 }
 
 export function dataPath(file: string): string {
-  return assetPath(`data/${file}?v=${snapshot.analysis_date}`);
+  return assetPath(`data/${file}?v=${snapshot.analysis_date}&compare=${snapshot.previous_eduscopio_edition}`);
 }
 
 const safeNumber = (value: unknown, fallback = 0): number => {
@@ -71,6 +71,7 @@ export async function loadCitiesData(): Promise<CityData[]> {
         region: c.regione,
         rank: safeNumber(c.rank),
         totalScore: score,
+        indexChange: c.indexChange ?? null,
         status,
         invalsi: 100 + deltas.invalsi,
         uniResults: 100 + deltas.uniResults,

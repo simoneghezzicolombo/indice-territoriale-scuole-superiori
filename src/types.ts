@@ -37,6 +37,7 @@ export interface CityData {
   region: string;
   rank: number;
   totalScore: number;
+  indexChange: { previousScore: number; points: number } | null;
   status: "MOLTO FORTE" | "FORTE" | "STABILE" | "FRAGILE" | "MOLTO FRAGILE";
   invalsi: number;
   uniResults: number;

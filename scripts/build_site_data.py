@@ -234,7 +234,12 @@ def main() -> None:
     parser.add_argument("--refresh-geo", action="store_true")
     parser.add_argument("--strict", action="store_true")
     args = parser.parse_args()
-    config = json.loads((Path(__file__).resolve().parents[1] / "config/analysis_config.json").read_text(encoding="utf-8"))
+    root = Path(__file__).resolve().parents[1]
+    config = json.loads((root / "config/analysis_config.json").read_text(encoding="utf-8"))
+    previous_edition = config["previous_eduscopio_edition"]
+    baseline_path = root / "output" / f"itss_eduscopio_{previous_edition}_baseline.json"
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    previous_scores = baseline["scoresByMunicipalityId"]
 
     site_data = Path(args.site_data)
     site_data.mkdir(parents=True, exist_ok=True)
@@ -295,6 +300,13 @@ def main() -> None:
         comune_id = f"{slug(row['comune'])}-{slug(row['provincia'])}"
         display = display_lookup[comune_id]
         absolute = absolute_lookup.get(comune_id, {})
+        score = finite(row[SCORE_COL], 2)
+        previous_score = previous_scores.get(comune_id)
+        change = (
+            {"previousScore": previous_score, "points": round(score - previous_score, 2)}
+            if score is not None and previous_score is not None
+            else None
+        )
         item = {
             "id": comune_id,
             "comune": display["comune"],
@@ -302,7 +314,8 @@ def main() -> None:
             "provinciaSigla": display["provinciaSigla"],
             "regione": display["regione"],
             "rank": finite(row[RANK_COL], 0),
-            "indice": finite(row[SCORE_COL], 2),
+            "indice": score,
+            "indexChange": change,
             "indice6i": finite(row.get("indice_unico_6i_base100"), 2),
             "docente": finite(row.get("docente_delta_italia_punti"), 2),
             "eduscopioUni": finite(row.get("eduscopio_rel_punti_uni_only"), 2),
@@ -380,6 +393,11 @@ def main() -> None:
         "sourceSnapshots": {
             "docente": config["docente_snapshot_date"],
             "eduscopioEdition": config["eduscopio_edition"],
+        },
+        "indexComparison": {
+            "previousEduscopioEdition": previous_edition,
+            "previousAnalysisDate": baseline["analysisDate"],
+            "municipalitiesWithComparison": sum(city["indexChange"] is not None for city in comuni),
         },
         "generatedFrom": {
             "index": args.index,

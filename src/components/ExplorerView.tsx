@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Minus, Search, X } from "lucide-react";
 import { assetPath, dataPath } from "../data";
+import snapshot from "../../config/analysis_config.json";
 import {
   actualValue as localizedActualValue,
   formatDecimal,
+  formatIndexChange,
   UI_COPY,
   formatNumber,
   metricsFor,
@@ -88,6 +90,8 @@ const EXPLORER_COPY = {
     uniFga: "FGA università",
     workFga: "FGA lavoro",
     index: "Indice",
+    yearChange: `Rispetto a Eduscopio ${snapshot.previous_eduscopio_edition}`,
+    unavailableChange: "confronto non disponibile",
     report: "Pagella del comune",
     strongest: "Punto più forte",
     workCoverageBefore: "I dati lavoro coprono il",
@@ -138,6 +142,8 @@ const EXPLORER_COPY = {
     uniFga: "University FGA",
     workFga: "Employment FGA",
     index: "Index",
+    yearChange: `Since Eduscopio ${snapshot.previous_eduscopio_edition}`,
+    unavailableChange: "comparison unavailable",
     report: "Municipality report card",
     strongest: "Strongest point",
     workCoverageBefore: "Employment data cover",
@@ -218,6 +224,9 @@ export default function ExplorerView({
   const activeCity = useMemo(() => {
     return citiesData.find((city) => city.id === activeCityId) || focusCities[0] || citiesData[0];
   }, [activeCityId, citiesData, focusCities]);
+  const indexChange = activeCity.indexChange;
+  const changeSign = Math.sign(indexChange?.points ?? 0);
+  const ChangeIcon = changeSign > 0 ? ArrowUpRight : changeSign < 0 ? ArrowDownRight : Minus;
 
   const selectFilter = (region: string, status: string) => {
     setSelectedRegion(region);
@@ -431,6 +440,15 @@ export default function ExplorerView({
               <div><dt>{copy.graduates}</dt><dd>{formatNumber(activeCity.details.diplomati, language)}</dd></div>
             </dl>
             <p className="atlas-city-status">{copy.level}: <strong>{statusLabel(activeCity.status, language)}</strong></p>
+            <p className="atlas-index-change">
+              {copy.yearChange} {indexChange ? (
+                <><strong className="atlas-change-value" data-sign={changeSign}>
+                  <ChangeIcon size={15} strokeWidth={2} aria-hidden="true" />
+                  {formatIndexChange(indexChange.points, language)} {copy.points}
+                </strong>
+                  {" "}<span className="atlas-change-reference">· {copy.index} {snapshot.previous_eduscopio_edition} {formatDecimal(indexChange.previousScore, language, 2)}</span></>
+              ) : copy.unavailableChange}
+            </p>
           </div>
 
           <div className="atlas-summary-actions">

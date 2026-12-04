@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { formatDecimal, formatNumber, metricsFor, statusLabel, strongestMetricLabel, ZONE_COPY } from "../i18n";
+import { formatDecimal, formatIndexChange, formatNumber, metricsFor, statusLabel, strongestMetricLabel, ZONE_COPY } from "../i18n";
 import { CityData, Language, MetricKey } from "../types";
+import snapshot from "../../config/analysis_config.json";
 
 interface RankingsViewProps {
   language: Language;
@@ -9,7 +10,11 @@ interface RankingsViewProps {
   citiesData: CityData[];
 }
 
-type SortField = MetricKey | "name" | "region";
+type RankingMetric = MetricKey | "indexChange";
+type SortField = RankingMetric | "name" | "region";
+
+const previousEdition = snapshot.previous_eduscopio_edition;
+const currentEdition = snapshot.eduscopio_edition;
 
 const RANKINGS_COPY = {
   it: {
@@ -28,6 +33,14 @@ const RANKINGS_COPY = {
     province: "Prov.",
     region: "Regione",
     delta: "Scostamento",
+    editions: "Confronto tra edizioni",
+    yearChange: `Variazione dal ${previousEdition}`,
+    yearChangePoints: "Variazione (punti)",
+    editionScores: `Indice ${previousEdition} → ${currentEdition}`,
+    priorScore: `Indice ${previousEdition}`,
+    currentScore: `Indice ${currentEdition}`,
+    currentRank: `Posizione ${currentEdition}`,
+    changeNote: "Differenza in punti ITSS tra le due edizioni Eduscopio. Gli esiti INVALSI sono gli stessi. Il trattino indica che manca un punteggio precedente.",
     level: "Livello",
     actions: "Azioni",
     compareTitle: "Confronta comune",
@@ -54,6 +67,14 @@ const RANKINGS_COPY = {
     province: "Prov.",
     region: "Region",
     delta: "Change",
+    editions: "Compare editions",
+    yearChange: `Change since ${previousEdition}`,
+    yearChangePoints: "Change (points)",
+    editionScores: `Index ${previousEdition} → ${currentEdition}`,
+    priorScore: `Index ${previousEdition}`,
+    currentScore: `Index ${currentEdition}`,
+    currentRank: `${currentEdition} rank`,
+    changeNote: "Difference in ITSS points between the two Eduscopio editions. National test results are held constant. A dash indicates a missing previous score.",
     level: "Level",
     actions: "Actions",
     compareTitle: "Compare municipality",
@@ -80,7 +101,8 @@ export default function RankingsView({ language, openComparison, openExplorerCit
   const metrics = metricsFor(language);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedZone, setSelectedZone] = useState<"ALL" | "NORD" | "CENTRO" | "SUD">("ALL");
-  const [activeMetric, setActiveMetric] = useState<MetricKey>("totalScore");
+  const [activeMetric, setActiveMetric] = useState<RankingMetric>("totalScore");
+  const showingChange = activeMetric === "indexChange";
   const [sortField, setSortField] = useState<SortField>("totalScore");
   const [sortAscending, setSortAscending] = useState(false);
   const [showToast, setShowToast] = useState(false);
@@ -102,7 +124,7 @@ export default function RankingsView({ language, openComparison, openExplorerCit
     }
   };
 
-  const chooseMetric = (metric: MetricKey) => {
+  const chooseMetric = (metric: RankingMetric) => {
     setActiveMetric(metric);
     setSortField(metric);
     setSortAscending(false);
@@ -125,6 +147,10 @@ export default function RankingsView({ language, openComparison, openExplorerCit
         let comparison = 0;
         if (sortField === "name") comparison = a.name.localeCompare(b.name);
         else if (sortField === "region") comparison = a.region.localeCompare(b.region);
+        else if (sortField === "indexChange") {
+          if (!a.indexChange || !b.indexChange) return Number(!a.indexChange) - Number(!b.indexChange);
+          comparison = a.indexChange.points - b.indexChange.points;
+        }
         else comparison = metricValue(a, sortField) - metricValue(b, sortField);
         return sortAscending ? comparison : -comparison;
       });
@@ -132,9 +158,15 @@ export default function RankingsView({ language, openComparison, openExplorerCit
 
   const triggerCsvDownload = () => {
     const metricLabel = metrics.find((metric) => metric.id === activeMetric)?.label || copy.title;
-    const headers = `${copy.csvHeaders},${metricLabel},${copy.csvDelta},${copy.csvLevel},${copy.csvStrength}\n`;
+    const metricHeaders = showingChange
+      ? `${copy.yearChangePoints},${copy.priorScore},${copy.currentScore}`
+      : `${metricLabel},${copy.csvDelta}`;
+    const headers = `${copy.csvHeaders},${metricHeaders},${copy.csvLevel},${copy.csvStrength}\n`;
     const rows = processedData.map((city) => {
-      return `${city.rank},"${city.name}","${city.provinceCode}","${city.region}",${metricValue(city, activeMetric).toFixed(2)},${metricDelta(city, activeMetric)},"${statusLabel(city.status, language)}","${strongestMetricLabel(city, language)}"`;
+      const values = activeMetric === "indexChange"
+        ? `${city.indexChange?.points.toFixed(2) ?? ""},${city.indexChange?.previousScore.toFixed(2) ?? ""},${city.totalScore.toFixed(2)}`
+        : `${metricValue(city, activeMetric).toFixed(2)},${metricDelta(city, activeMetric)}`;
+      return `${city.rank},"${city.name}","${city.provinceCode}","${city.region}",${values},"${statusLabel(city.status, language)}","${strongestMetricLabel(city, language)}"`;
     }).join("\n");
 
     const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + encodeURIComponent(headers + rows);
@@ -176,35 +208,46 @@ export default function RankingsView({ language, openComparison, openExplorerCit
         </div>
         <div className="atlas-field">
           <label htmlFor="atlas-ranking-metric">{copy.metric}</label>
-          <select id="atlas-ranking-metric" value={activeMetric} onChange={(event) => chooseMetric(event.target.value as MetricKey)}>
+          <select id="atlas-ranking-metric" value={activeMetric} onChange={(event) => chooseMetric(event.target.value as RankingMetric)}>
             {metrics.map((metric) => <option key={metric.id} value={metric.id}>{metric.label}</option>)}
+            <optgroup label={copy.editions}><option value="indexChange">{copy.yearChange}</option></optgroup>
           </select>
         </div>
         <button type="button" className="atlas-action" onClick={triggerCsvDownload}>{copy.export}</button>
       </div>
       <p className="atlas-rank-count atlas-muted" role="status">{processedData.length ? formatNumber(processedData.length, language) + " " + copy.matches : copy.noRows}</p>
+      {showingChange && <p className="atlas-rank-change-note atlas-muted">{copy.changeNote}</p>}
       {showToast && <p className="atlas-download-status" role="status"><strong>{copy.csvDownloaded}</strong> · {copy.csvText}</p>}
       <div className="atlas-table-region" tabIndex={0} role="region" aria-labelledby="atlas-ranking-title">
         <table className="atlas-school-table atlas-rank-table">
           <thead><tr>
-            <th scope="col">{copy.rank}</th>
+            <th scope="col">{showingChange ? copy.currentRank : copy.rank}</th>
             <th scope="col" aria-sort={sortStatus("name")}>{sortLabel(copy.municipality, "name")}</th>
             <th scope="col">{copy.province}</th>
             <th scope="col" aria-sort={sortStatus("region")}>{sortLabel(copy.region, "region")}</th>
-            <th scope="col" aria-sort={sortStatus(activeMetric)}>{sortLabel(currentMetric.shortLabel, activeMetric)}</th>
-            <th scope="col">{copy.delta}</th>
+            <th scope="col" aria-sort={sortStatus(activeMetric)}>{sortLabel(showingChange ? copy.yearChangePoints : currentMetric.shortLabel, activeMetric)}</th>
+            <th scope="col">{showingChange ? copy.editionScores : copy.delta}</th>
             <th scope="col">{copy.level}</th>
             <th scope="col">{copy.actions}</th>
           </tr></thead>
           <tbody>
             {processedData.map((city, index) => (
               <tr key={city.id}>
-                <td>{activeMetric === "totalScore" ? city.rank : index + 1}</td>
+                <td>{showingChange || activeMetric === "totalScore" ? city.rank : index + 1}</td>
                 <th scope="row"><button type="button" className="atlas-text-button atlas-rank-name" onClick={() => openExplorerCity(city.id)}>{city.name}</button></th>
                 <td>{city.provinceCode}</td>
                 <td>{city.region}</td>
-                <td><strong>{formatDecimal(metricValue(city, activeMetric), language, 2)}</strong></td>
-                <td>{formatDecimal(Number(metricDelta(city, activeMetric)), language, 2, true)}</td>
+                {activeMetric === "indexChange" ? (
+                  <>
+                    <td>{city.indexChange ? formatIndexChange(city.indexChange.points, language) : "—"}</td>
+                    <td>{city.indexChange ? formatDecimal(city.indexChange.previousScore, language, 2) : "—"} → {formatDecimal(city.totalScore, language, 2)}</td>
+                  </>
+                ) : (
+                  <>
+                    <td><strong>{formatDecimal(metricValue(city, activeMetric), language, 2)}</strong></td>
+                    <td>{formatDecimal(Number(metricDelta(city, activeMetric)), language, 2, true)}</td>
+                  </>
+                )}
                 <td>{statusLabel(city.status, language)}</td>
                 <td>
                   <button type="button" className="atlas-text-button" aria-label={copy.compareTitle + ": " + city.name} onClick={() => openComparison(city.id)}>{copy.compareShort}</button>

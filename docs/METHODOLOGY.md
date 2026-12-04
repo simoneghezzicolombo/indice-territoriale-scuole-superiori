@@ -81,3 +81,9 @@ Per esempio:
 - Gli esiti lavoro non sono disponibili per tutti gli indirizzi, per questo sono pesati per copertura.
 - Le cache locali sono escluse dal repo; una riesecuzione futura puo cambiare se le fonti cambiano.
 - L'indice pubblicato il 4 dicembre 2026 combina la rilevazione Docente.it del 14 maggio 2026 con [Eduscopio 2026](https://www.eduscopio.it/news/edu26news). I confronti nazionali per indirizzo sono ricalcolati sui dati Eduscopio della stessa edizione.
+
+## Confronto tra edizioni Eduscopio
+
+La variazione è la differenza in punti tra i due punteggi ITSS pubblicati, a parità di pesi e dati INVALSI. È calcolata sui comuni con un punteggio valido in entrambe le edizioni. Possono cambiare le coorti, la composizione degli indirizzi coperti e le medie nazionali per indirizzo. La variazione ha peso zero nell'indice.
+
+Il riferimento per Eduscopio 2025 è conservato in `output/itss_eduscopio_2025_baseline.json`, estratto dal [dataset pubblicato il 14 maggio 2026](https://github.com/simoneghezzicolombo/indice-territoriale-scuole-superiori/blob/04a5b776b7793fbce2336c47f73c273afc818844/public/data/indice-comuni.json).

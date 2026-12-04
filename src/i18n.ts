@@ -187,6 +187,10 @@ export function formatDecimal(value: number, language: Language, digits: number,
   });
 }
 
+export function formatIndexChange(points: number, language: Language) {
+  return formatDecimal(points, language, 2, points !== 0);
+}
+
 export function metricScore(city: CityData, metric: MetricKey): number {
   return city[metric];
 }

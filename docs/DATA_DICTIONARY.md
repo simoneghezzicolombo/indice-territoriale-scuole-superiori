@@ -36,6 +36,10 @@ Colonne utili:
 - `immatricolazione_scuola_pct`: tasso immatricolazione universitaria della scuola/indirizzo.
 - `continuita_uni_delta_naz_punti`: continuita universitaria rispetto al benchmark nazionale.
 
+## Confronto tra edizioni
+
+Nel dataset web `public/data/indice-comuni.json`, `indexChange` contiene `previousScore` e `points` (indice attuale meno indice precedente). Vale `null` se il comune non ha un punteggio nell'edizione precedente.
+
 ## Subranking
 
 File: `output/subranking_indicatori_comuni.csv`

@@ -16,6 +16,8 @@ CITIES = DATA["comuni"]
 CITY_COUNT = len(CITIES)
 SCHOOLS = json.loads((ROOT / "public/data/indirizzi-comuni.json").read_text(encoding="utf-8"))
 DATE = DATA["meta"]["analysisDate"]
+PREVIOUS_EDITION = DATA["meta"]["indexComparison"]["previousEduscopioEdition"]
+EDITION = DATA["meta"]["sourceSnapshots"]["eduscopioEdition"]
 PERSON = {"@type": "Person", "@id": "https://simoneghezzicolombo.github.io/#person", "name": "Simone Ghezzi Colombo", "url": "https://simoneghezzicolombo.github.io/"}
 
 
@@ -70,6 +72,17 @@ def build():
             metrics = ''.join(f'<tr><th>{b if en else a}</th><td>{n(city["absolute"].get(key), lang=lang)}</td></tr>' for a, b, key in labels)
             rows = ''.join(f'<tr><td>{e(row["scuola"])}<br><small>{e(row["codice"])}</small></td><td>{e(row["indirizzo"])}</td><td>{n(row["diplomati"], 0, lang)}</td><td>{n(row.get("uniScore"), lang=lang)}</td><td>{n(row.get("lavScore"), lang=lang)}</td></tr>' for row in SCHOOLS.get(city["id"], []))
             body = f'<p><a href="{BASE + prefix}regioni/{slug(city["regione"])}/">{e(city["regione"])}</a> · {e(city["provincia"])}</p><h1>{e(title)}</h1><p>{e(description)}</p><div class="stats"><div><strong>{index}</strong>{"Territorial index" if en else "Indice territoriale"}</div><div><strong>#{city["rank"]} / {len(CITIES)}</strong>{"National sample rank" if en else "Posizione nel campione nazionale"}</div><div><strong>{n(city["diplomati"], 0, lang)}</strong>{"Graduates included" if en else "Diplomati considerati"}</div></div><p class="note">{"100 is the comparative reference for the project index. The result is aggregated by municipality and weighted by school track and graduate count; it is not a score for each individual school." if en else "100 è il riferimento comparativo dell’indice. Il risultato è aggregato per comune e pesato per indirizzo e diplomati: non è un voto assegnato a ogni singola scuola."}</p><nav><a href="{BASE + prefix}?comune={city["id"]}&amp;lang={lang}">{"Open this municipality in the interactive map" if en else "Apri questo comune nella mappa interattiva"} ↗</a></nav><h2>{"Observed outcomes" if en else "Esiti osservati"}</h2><div class="table"><table><tbody>{metrics}<tr><th>{"Employment data coverage (%)" if en else "Copertura dei dati lavoro (%)"}</th><td>{n(city["coperturaLavoro"], lang=lang)}</td></tr></tbody></table></div><h2>{"Included schools and tracks" if en else "Scuole e indirizzi inclusi"}</h2><div class="table"><table><thead><tr><th>{"School and code" if en else "Istituto e codice"}</th><th>{"Track" if en else "Indirizzo"}</th><th>{"Graduates" if en else "Diplomati"}</th><th>FGA</th><th>{"Work" if en else "Lavoro"}</th></tr></thead><tbody>{rows}</tbody></table></div><p>{"A dash indicates an unavailable or inapplicable value; it is not zero." if en else "Il trattino indica un dato non disponibile o non applicabile, non un valore pari a zero."}</p><p><a href="{BASE}data/indice-comuni.json">JSON: {"municipal dataset" if en else "dataset comunale"}</a> · <a href="{BASE}data/indirizzi-comuni.json">JSON: {"school tracks" if en else "indirizzi scolastici"}</a></p>'
+            change_label = f"Change since Eduscopio {PREVIOUS_EDITION}" if en else f"Rispetto a Eduscopio {PREVIOUS_EDITION}"
+            change = city["indexChange"]
+            if change is not None:
+                points = change["points"]
+                signed = ("+" if points > 0 else "") + n(points, lang=lang)
+                previous = n(change["previousScore"], lang=lang)
+                index_label = "Index" if en else "Indice"
+                change_text = f'{signed} {"points" if en else "punti"} · {index_label} {PREVIOUS_EDITION} {previous}'
+            else:
+                change_text = "comparison unavailable" if en else "confronto non disponibile"
+            body = body.replace("<nav>", f"<p>{e(change_label)} {e(change_text)}</p><nav>", 1)
             path = f'{prefix}comuni/{city["id"]}/'
             urls.append(page(path, title, description, body, lang, {"it": f'comuni/{city["id"]}/', "en": f'en/comuni/{city["id"]}/', "x-default": f'comuni/{city["id"]}/'}, {"spatialCoverage": {"@type": "Place", "name": f"{name}, {city['provincia']}, Italy"}, "dateModified": DATE, "measurementTechnique": "Municipal aggregation weighted by school track and graduate count", "distribution": [{"@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": BASE + "data/indice-comuni.json"}]}))
         def listing(cities):
@@ -84,7 +97,13 @@ def build():
         urls.append(page(prefix + 'comuni/', title, CONFIG_DESCRIPTION[lang], f'<h1>{title}</h1><p>{CONFIG_DESCRIPTION[lang]}</p>{region_links}{listing(CITIES)}', lang, {"it": "comuni/", "en": "en/comuni/"}))
         method_title = 'How to read the territorial school index' if en else 'Come leggere l’indice territoriale delle scuole superiori'
         method = ('The index compares the municipalities covered by the available sources, using outcomes weighted by school track and graduate count. Its comparative reference is 100. Municipal averages do not describe every student or school and do not identify causal effects. Missing observations are not zero. Source snapshots and coverage must be considered when comparing places.' if en else 'L’indice confronta i comuni coperti dalle fonti disponibili, combinando esiti pesati per indirizzo e numero di diplomati. Il riferimento comparativo è 100. Le medie comunali non descrivono ogni studente o ogni scuola e non identificano effetti causali. I valori mancanti non sono zeri. Data delle fonti e copertura vanno considerate nei confronti territoriali.')
-        urls.append(page(prefix + 'metodo/', method_title, method, f'<h1>{method_title}</h1><p>{method}</p><h2>{"Sources and reproducibility" if en else "Fonti e riproducibilità"}</h2><ul><li><a href="https://eduscopio.it/">Eduscopio</a></li><li><a href="https://www.docente.it/">Docente.it</a></li><li><a href="https://www.invalsi.it/">INVALSI</a></li><li><a href="https://github.com/simoneghezzicolombo/indice-territoriale-scuole-superiori">Repository, pipeline e documentazione</a></li></ul>', lang, {"it": "metodo/", "en": "en/metodo/"}))
+        change_title = "Change between editions" if en else "Variazione tra edizioni"
+        change_method = (
+            f"The change is the difference in ITSS points between Eduscopio {PREVIOUS_EDITION} and {EDITION}. National test results and index weights are held constant. Cohorts, coverage and national reference values by school track may change. The comparison carries zero weight in the index."
+            if en else
+            f"La variazione è la differenza in punti ITSS tra Eduscopio {PREVIOUS_EDITION} e {EDITION}. I risultati INVALSI e i pesi restano fissi. Possono cambiare coorti, copertura e valori nazionali di riferimento per indirizzo. Il confronto ha peso zero nell’indice."
+        )
+        urls.append(page(prefix + 'metodo/', method_title, method, f'<h1>{method_title}</h1><p>{method}</p><h2>{change_title}</h2><p>{change_method}</p><h2>{"Sources and reproducibility" if en else "Fonti e riproducibilità"}</h2><ul><li><a href="https://eduscopio.it/">Eduscopio</a></li><li><a href="https://www.docente.it/">Docente.it</a></li><li><a href="https://www.invalsi.it/">INVALSI</a></li><li><a href="https://github.com/simoneghezzicolombo/indice-territoriale-scuole-superiori">Repository, pipeline e documentazione</a></li></ul>', lang, {"it": "metodo/", "en": "en/metodo/"}))
     shell = (OUT / 'index.html').read_text(encoding='utf-8')
     for lang, path in [('it', ''), ('en', 'en/')]:
         title = f'Territorial Upper Secondary School Index | Italy, {CITY_COUNT} municipalities' if lang == 'en' else f'Indice territoriale scuole superiori | {CITY_COUNT} comuni italiani'

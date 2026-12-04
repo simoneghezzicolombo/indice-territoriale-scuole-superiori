@@ -1,5 +1,9 @@
 import { metricsFor } from "../i18n";
 import { Language } from "../types";
+import snapshot from "../../config/analysis_config.json";
+
+const priorEdition = snapshot.previous_eduscopio_edition;
+const currentEdition = snapshot.eduscopio_edition;
 
 interface MethodologyViewProps {
   language: Language;
@@ -21,6 +25,8 @@ const METHOD_COPY = {
 + 10% passaggio all'università
 + 10% tenuta universitaria`,
     dimensions: "Le cinque dimensioni",
+    yearChange: "Variazione tra edizioni",
+    yearChangeText: `La variazione è il punteggio ITSS con Eduscopio ${currentEdition} meno quello con Eduscopio ${priorEdition}. I dati INVALSI e i pesi restano fissi. Le medie nazionali per indirizzo, le coorti e la copertura possono cambiare tra le edizioni. La differenza aiuta a leggere il confronto e ha peso zero nell'indice.`,
     includedTitle: "Quali scuole sono incluse",
     includedText:
       "Sono incluse le scuole secondarie di II grado presenti nei dati usati per lo snapshot: licei, tecnici e professionali. Ogni scuola entra per indirizzo e per numero di diplomati, poi viene aggregata nel comune in cui si trova.",
@@ -63,6 +69,8 @@ const METHOD_COPY = {
 + 10% university enrolment
 + 10% university persistence`,
     dimensions: "The five dimensions",
+    yearChange: "Change between editions",
+    yearChangeText: `The change is the ITSS score using Eduscopio ${currentEdition} minus the score using Eduscopio ${priorEdition}. National test results and weights are held constant. National averages by school track, cohorts and coverage may change between editions. The difference is shown for comparison and carries zero weight in the index.`,
     includedTitle: "Which schools are included",
     includedText:
       "The index includes upper-secondary schools found in the source data: licei, technical schools and vocational schools. Each school enters by track and number of graduates, then is aggregated into its municipality.",
@@ -125,6 +133,10 @@ export default function MethodologyView({ language }: MethodologyViewProps) {
             <h2>{copy.includedTitle}</h2>
             <p>{copy.includedText}</p>
             <p>{copy.includedText2}</p>
+          </section>
+          <section>
+            <h2>{copy.yearChange}</h2>
+            <p>{copy.yearChangeText}</p>
           </section>
         </div>
         <aside>
