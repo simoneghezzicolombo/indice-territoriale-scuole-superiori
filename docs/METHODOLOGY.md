@@ -80,4 +80,4 @@ Per esempio:
 - Gli indicatori Docente II e V superiore non seguono necessariamente la stessa coorte di studenti.
 - Gli esiti lavoro non sono disponibili per tutti gli indirizzi, per questo sono pesati per copertura.
 - Le cache locali sono escluse dal repo; una riesecuzione futura puo cambiare se le fonti cambiano.
-- Gli snapshot CSV nel repo rappresentano la fotografia disponibile al 14 maggio 2026.
+- L'indice pubblicato il 4 dicembre 2026 combina la rilevazione Docente.it del 14 maggio 2026 con [Eduscopio 2026](https://www.eduscopio.it/news/edu26news). I confronti nazionali per indirizzo sono ricalcolati sui dati Eduscopio della stessa edizione.

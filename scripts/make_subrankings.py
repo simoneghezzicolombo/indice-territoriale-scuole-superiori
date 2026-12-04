@@ -6,20 +6,6 @@ from pathlib import Path
 import pandas as pd
 
 
-DEFAULT_FOCUS = [
-    "MERATE",
-    "FOSSANO",
-    "DESIO",
-    "THIENE",
-    "PRESEZZO",
-    "CUNEO",
-    "VILLORBA",
-    "LONATO DEL GARDA",
-    "CITTADELLA",
-    "SONDRIO",
-]
-
-
 def numeric(df: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
     for column in columns:
         if column in df.columns:
@@ -57,7 +43,7 @@ def make_ranking(
     ]
 
 
-def build_subrankings(input_csv: Path, output_dir: Path) -> tuple[Path, Path, Path]:
+def build_subrankings(input_csv: Path, output_dir: Path) -> tuple[Path, Path]:
     df = pd.read_csv(input_csv)
     numeric_cols = [
         "indice_unico_6i_base100",
@@ -87,28 +73,9 @@ def build_subrankings(input_csv: Path, output_dir: Path) -> tuple[Path, Path, Pa
 
     output_dir.mkdir(exist_ok=True)
     long_path = output_dir / "subranking_indicatori_comuni.csv"
-    focus_path = output_dir / "subranking_indicatori_focus.csv"
     summary_path = output_dir / "classifica_finale_lavoro_copertura_sintesi.csv"
 
     long.to_csv(long_path, index=False, encoding="utf-8-sig")
-
-    focus_rows = []
-    for subname, group in long.groupby("subranking", sort=False):
-        for comune in DEFAULT_FOCUS:
-            hit = group[group["comune"].eq(comune)]
-            if hit.empty:
-                focus_rows.append({"subranking": subname, "comune": comune, "rank": None, "valore": None})
-                continue
-            row = hit.iloc[0]
-            focus_rows.append(
-                {
-                    "subranking": subname,
-                    "comune": comune,
-                    "rank": int(row["rank"]),
-                    "valore": round(float(row["valore"]), 4),
-                }
-            )
-    pd.DataFrame(focus_rows).to_csv(focus_path, index=False, encoding="utf-8-sig")
 
     summary_cols = [
         "rank_indice_7i_lavoro_pesato_copertura",
@@ -134,7 +101,7 @@ def build_subrankings(input_csv: Path, output_dir: Path) -> tuple[Path, Path, Pa
         encoding="utf-8-sig",
     )
 
-    return long_path, focus_path, summary_path
+    return long_path, summary_path
 
 
 def main() -> None:

@@ -1,7 +1,9 @@
 {
   "project_name": "Indice Territoriale Scuole Superiori",
   "recommended_repository_name": "indice-territoriale-scuole-superiori",
-  "analysis_date": "2026-05-14",
+  "analysis_date": "2026-12-04",
+  "eduscopio_edition": 2026,
+  "docente_snapshot_date": "2026-05-14",
   "python_version_used": "3.13.9",
   "eduscopio_range_km": 30,
   "final_index": {
@@ -21,8 +23,8 @@
     "eduscopio_methodology": "https://eduscopio.it/dati-e-metodologia"
   },
   "expected_snapshot": {
-    "rows_total": 490,
-    "rows_with_final_index": 474,
-    "top_5_final_index": ["FOSSANO", "MERATE", "THIENE", "SONDRIO", "DESIO"]
+    "rows_total": 491,
+    "rows_with_final_index": 475,
+    "top_5_final_index": ["FOSSANO", "MERATE", "DESIO", "SONDRIO", "THIENE"]
   }
 }

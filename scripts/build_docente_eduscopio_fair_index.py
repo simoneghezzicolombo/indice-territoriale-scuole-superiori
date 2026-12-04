@@ -16,7 +16,8 @@ import requests
 
 BASE_URL = "https://eduscopio.it"
 OUT_DIR = Path("output")
-CACHE_DIR = OUT_DIR / "cache_eduscopio_fair"
+CONFIG = json.loads((Path(__file__).resolve().parents[1] / "config/analysis_config.json").read_text(encoding="utf-8"))
+CACHE_DIR = OUT_DIR / f"cache_eduscopio_fair_{CONFIG['eduscopio_edition']}"
 
 HEADERS = {
     "User-Agent": (
@@ -139,10 +140,12 @@ def make_session() -> requests.Session:
     return session
 
 
-def get_place_id(session: requests.Session, comune: str, delay: float) -> int | None:
+def get_place_id(session: requests.Session | None, comune: str, delay: float) -> int | None:
     path = CACHE_DIR / "place" / f"{slug(comune)}.json"
     cached = read_cache(path)
     if cached is None:
+        if session is None:
+            raise FileNotFoundError(path)
         if delay:
             time.sleep(delay)
         response = session.get(f"{BASE_URL}/placeHints/{comune}", timeout=30)
@@ -158,7 +161,7 @@ def get_place_id(session: requests.Session, comune: str, delay: float) -> int | 
 
 
 def fetch_eduscopio(
-    session: requests.Session,
+    session: requests.Session | None,
     comune: str,
     place_id: int,
     family: str,
@@ -169,6 +172,8 @@ def fetch_eduscopio(
     path = CACHE_DIR / "queries" / f"{family}_{slug(comune)}_{place_id}_{range_km}_{diploma_id}.json"
     cached = read_cache(path)
     if cached is None:
+        if session is None:
+            raise FileNotFoundError(path)
         if delay:
             time.sleep(delay)
         if family == "uni":
@@ -215,7 +220,7 @@ def uni_flow_fields(row: dict[str, Any]) -> dict[str, float | None]:
 
 
 def collect_rows_for_comune(
-    session: requests.Session,
+    session: requests.Session | None,
     comune: str,
     range_km: int,
     delay: float,
@@ -275,7 +280,7 @@ def collect_rows_for_comune(
 
 
 def build_benchmark(
-    session: requests.Session,
+    session: requests.Session | None,
     benchmark_comuni: list[str],
     range_km: int,
     workers: int,
@@ -292,7 +297,7 @@ def build_benchmark(
             try:
                 all_rows.extend(future.result())
             except Exception as exc:  # noqa: BLE001
-                print(f"Errore benchmark {comune}: {exc!r}")
+                raise RuntimeError(f"Errore benchmark {comune}") from exc
             if index % 50 == 0 or index == len(futures):
                 print(f"Benchmark Eduscopio: {index}/{len(futures)} comuni")
 
@@ -325,7 +330,7 @@ def build_benchmark(
 
 
 def target_indirizzi(
-    session: requests.Session,
+    session: requests.Session | None,
     target_comuni: list[str],
     range_km: int,
     delay: float,
@@ -723,6 +728,7 @@ def aggregate_indices(target_rows: pd.DataFrame, docente: pd.DataFrame) -> pd.Da
 
 
 def main() -> None:
+    global CACHE_DIR
     parser = argparse.ArgumentParser()
     parser.add_argument("--benchmark-input", default=str(OUT_DIR / "docente_italia_comuni_superiori_completi.csv"))
     parser.add_argument("--target-input", default=str(OUT_DIR / "docente_italia_comuni_superiori_completi.csv"))
@@ -730,20 +736,17 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--delay", type=float, default=0.02)
     parser.add_argument("--print-full", action="store_true")
+    parser.add_argument("--cache-dir", type=Path, default=CACHE_DIR)
+    parser.add_argument("--offline", action="store_true", help="Require cached Eduscopio responses.")
     args = parser.parse_args()
 
+    CACHE_DIR = args.cache_dir
     OUT_DIR.mkdir(exist_ok=True)
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
     benchmark_docente = pd.read_csv(args.benchmark_input)
     target_docente = pd.read_csv(args.target_input)
-    if "MERATE" not in set(target_docente["comune"]):
-        target_docente = pd.concat(
-            [target_docente, benchmark_docente[benchmark_docente["comune"] == "MERATE"]],
-            ignore_index=True,
-        )
-
-    session = make_session()
+    session = None if args.offline else make_session()
     benchmark_comuni = sorted(set(benchmark_docente["comune"]))
     target_comuni = sorted(set(target_docente["comune"]))
 

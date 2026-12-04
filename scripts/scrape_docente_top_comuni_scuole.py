@@ -25,17 +25,6 @@ HEADERS = {
     )
 }
 
-TARGETS = {
-    "desio": "DESIO",
-    "busnago": "BUSNAGO",
-    "fossano": "FOSSANO",
-    "nicotera": "NICOTERA",
-    "adro": "ADRO",
-    "possagno": "POSSAGNO",
-    "merate": "MERATE",
-}
-
-
 def clean_text(node) -> str:
     return re.sub(r"\s+", " ", node.get_text(" ", strip=True)).strip()
 
@@ -131,12 +120,14 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--delay", type=float, default=0.03)
     parser.add_argument("--refresh", action="store_true")
+    parser.add_argument("--comune", action="append", nargs=2, metavar=("SLUG", "NOME"), required=True)
     args = parser.parse_args()
+    targets = {slug.lower(): name.upper() for slug, name in args.comune}
 
     OUT_DIR.mkdir(exist_ok=True)
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
-    urls = candidate_urls(all_school_urls(), TARGETS)
+    urls = candidate_urls(all_school_urls(), targets)
     rows: list[dict[str, str | None]] = []
     with ThreadPoolExecutor(max_workers=args.workers) as executor:
         futures = {
@@ -149,7 +140,7 @@ def main() -> None:
                 row = parse_school(url, future.result())
             except Exception as exc:  # noqa: BLE001
                 row = {"url": url, "errore": repr(exc)}
-            if row.get("comune") in TARGETS.values():
+            if row.get("comune") in targets.values():
                 rows.append(row)
 
     rows.sort(key=lambda row: (row.get("comune") or "", row.get("grado") or "", row.get("nome") or ""))
@@ -168,7 +159,7 @@ def main() -> None:
     print(f"Candidate URL: {len(urls)}")
     print(f"Scuole target trovate: {len(rows)}")
     print(f"Superiori target trovate: {len(superiori)}")
-    for comune in TARGETS.values():
+    for comune in targets.values():
         total = sum(1 for row in rows if row.get("comune") == comune)
         high = sum(1 for row in superiori if row.get("comune") == comune)
         print(f"{comune}: {total} scuole, {high} superiori")

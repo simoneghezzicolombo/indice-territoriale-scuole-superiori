@@ -254,8 +254,7 @@ def scrape_eduscopio_for_comune(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--input", default=str(OUT_DIR / "docente_italia_comuni_superiori_media_sopra_merate.csv"))
-    parser.add_argument("--include-merate", action="store_true", default=True)
+    parser.add_argument("--input", default=str(OUT_DIR / "docente_italia_comuni_superiori_completi.csv"))
     parser.add_argument("--delay", type=float, default=0.05)
     parser.add_argument("--docente-weight", type=float, default=0.40)
     parser.add_argument("--eduscopio-weight", type=float, default=0.60)
@@ -263,10 +262,6 @@ def main() -> None:
 
     input_path = Path(args.input)
     docente = pd.read_csv(input_path)
-    if args.include_merate and "MERATE" not in set(docente["comune"]):
-        all_docente = pd.read_csv(OUT_DIR / "docente_italia_comuni_superiori_completi.csv")
-        docente = pd.concat([docente, all_docente[all_docente["comune"] == "MERATE"]], ignore_index=True)
-
     session = make_session()
     all_rows: list[dict[str, Any]] = []
     summaries: list[dict[str, Any]] = []

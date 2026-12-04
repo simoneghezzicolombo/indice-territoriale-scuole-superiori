@@ -46,9 +46,10 @@ function atlasUrl(route: AtlasRoute) {
 }
 
 function resolveComparison(cities: CityData[], comparison: Comparison, legacyCityId: string | null) {
-  const a = cities.find((city) => city.id === (comparison.a ?? legacyCityId)) || cities[0];
-  const b = cities.find((city) => city.id === comparison.b && city.id !== a.id)
-    || cities.find((city) => city.id !== a.id) || a;
+  const alphabetical = [...cities].sort((a, b) => a.name.localeCompare(b.name, "it"));
+  const a = alphabetical.find((city) => city.id === (comparison.a ?? legacyCityId)) || alphabetical[0];
+  const b = alphabetical.find((city) => city.id === comparison.b && city.id !== a.id)
+    || alphabetical.find((city) => city.id !== a.id) || a;
   return { a, b };
 }
 
@@ -79,8 +80,14 @@ export default function App() {
     const canonical = `https://simoneghezzicolombo.github.io/indice-territoriale-scuole-superiori/${prefix}`;
     document.querySelector('link[rel="canonical"]')?.setAttribute("href", canonical);
     document.querySelector('meta[property="og:url"]')?.setAttribute("content", canonical);
-    document.title = language === "en" ? "Territorial Upper Secondary School Index | Italy, 474 municipalities" : "Indice territoriale scuole superiori | 474 comuni italiani";
   }, [language, prefix]);
+
+  useEffect(() => {
+    if (!citiesData?.length) return;
+    document.title = language === "en"
+      ? `Territorial Upper Secondary School Index | Italy, ${citiesData.length} municipalities`
+      : `Indice territoriale scuole superiori | ${citiesData.length} comuni italiani`;
+  }, [citiesData, language]);
 
   useEffect(() => {
     let cancelled = false;
@@ -149,12 +156,6 @@ export default function App() {
     }
   };
 
-  const setComparisonPair = (a: string, b: string) => {
-    if (comparison.a !== a || comparison.b !== b) {
-      navigate({ ...route, view: "comparison", comparison: { a, b } });
-    }
-  };
-
   return (
     <div className="atlas-app">
       <a className="atlas-skip" href="#atlas-content">{copy.skipContent}</a>
@@ -190,7 +191,7 @@ export default function App() {
             {currentView === "comparison" && cityPair && (
               <CompareView language={language} cityA={cityPair.a} cityB={cityPair.b}
                 setCityA={(id) => setComparisonCity("a", id)} setCityB={(id) => setComparisonCity("b", id)}
-                setPair={setComparisonPair} openExplorerCity={openExplorerCity} citiesData={citiesData} />
+                openExplorerCity={openExplorerCity} citiesData={citiesData} />
             )}
           </>
         )}

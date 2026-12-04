@@ -13,6 +13,7 @@ BASE = "https://simoneghezzicolombo.github.io/indice-territoriale-scuole-superio
 BASE_PATH = urlsplit(BASE).path
 DATA = json.loads((ROOT / "public/data/indice-comuni.json").read_text(encoding="utf-8"))
 CITIES = DATA["comuni"]
+CITY_COUNT = len(CITIES)
 SCHOOLS = json.loads((ROOT / "public/data/indirizzi-comuni.json").read_text(encoding="utf-8"))
 DATE = DATA["meta"]["analysisDate"]
 PERSON = {"@type": "Person", "@id": "https://simoneghezzicolombo.github.io/#person", "name": "Simone Ghezzi Colombo", "url": "https://simoneghezzicolombo.github.io/"}
@@ -76,9 +77,9 @@ def build():
         for region in regions:
             cities = [city for city in CITIES if city["regione"] == region]
             title = f'{region}: upper-secondary school outcomes by municipality' if en else f'Scuole superiori in {region}: indice e classifica dei comuni'
-            description = f'{len(cities)} municipalities in {region}, from the 474-municipality national dataset.' if en else f'I {len(cities)} comuni coperti in {region}, dal dataset nazionale di 474 comuni.'
+            description = f'{len(cities)} municipalities in {region}, from the national dataset of {CITY_COUNT} municipalities.' if en else f'I {len(cities)} comuni coperti in {region}, dal dataset nazionale di {CITY_COUNT} comuni.'
             urls.append(page(f'{prefix}regioni/{slug(region)}/', title, description, f'<h1>{e(title)}</h1><p>{e(description)}</p>{listing(cities)}', lang, {"it": f'regioni/{slug(region)}/', "en": f'en/regioni/{slug(region)}/'}))
-        title = 'Upper-secondary school outcomes: all 474 municipalities' if en else 'Indice scuole superiori: tutti i 474 comuni'
+        title = f'Upper-secondary school outcomes: all {CITY_COUNT} municipalities' if en else f'Indice scuole superiori: tutti i {CITY_COUNT} comuni'
         region_links = '<ul class="links">' + ''.join(f'<li><a href="{BASE + prefix}regioni/{slug(region)}/">{e(region)}</a></li>' for region in regions) + '</ul>'
         urls.append(page(prefix + 'comuni/', title, CONFIG_DESCRIPTION[lang], f'<h1>{title}</h1><p>{CONFIG_DESCRIPTION[lang]}</p>{region_links}{listing(CITIES)}', lang, {"it": "comuni/", "en": "en/comuni/"}))
         method_title = 'How to read the territorial school index' if en else 'Come leggere l’indice territoriale delle scuole superiori'
@@ -86,7 +87,7 @@ def build():
         urls.append(page(prefix + 'metodo/', method_title, method, f'<h1>{method_title}</h1><p>{method}</p><h2>{"Sources and reproducibility" if en else "Fonti e riproducibilità"}</h2><ul><li><a href="https://eduscopio.it/">Eduscopio</a></li><li><a href="https://www.docente.it/">Docente.it</a></li><li><a href="https://www.invalsi.it/">INVALSI</a></li><li><a href="https://github.com/simoneghezzicolombo/indice-territoriale-scuole-superiori">Repository, pipeline e documentazione</a></li></ul>', lang, {"it": "metodo/", "en": "en/metodo/"}))
     shell = (OUT / 'index.html').read_text(encoding='utf-8')
     for lang, path in [('it', ''), ('en', 'en/')]:
-        title = 'Territorial Upper Secondary School Index | Italy, 474 municipalities' if lang == 'en' else 'Indice territoriale scuole superiori | 474 comuni italiani'
+        title = f'Territorial Upper Secondary School Index | Italy, {CITY_COUNT} municipalities' if lang == 'en' else f'Indice territoriale scuole superiori | {CITY_COUNT} comuni italiani'
         heading, intro, brand, subtitle, navigation, records = (
             ("Territorial upper secondary school index", "A municipal view of upper secondary outcomes: national tests, university performance and employment entry where data is available.",
              "Territorial Index", "Upper Secondary Schools", ("Atlas", "Rankings", "Compare", "Method"), "Browse the municipal data pages")
@@ -121,11 +122,11 @@ def build():
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(document, encoding='utf-8')
     (OUT / 'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + ''.join(f'<url><loc>{escape(url)}</loc></url>' for url in urls) + '</urlset>\n', encoding='utf-8')
-    (OUT / 'llms.txt').write_text(f'# Territorial Upper Secondary School Index\n\n> {CONFIG_DESCRIPTION["en"]}\n\n- [Municipal data pages]({BASE}en/comuni/): 474 municipalities with observed outcomes and school tracks.\n- [Methods]({BASE}en/metodo/): definitions, sources and limitations.\n- [JSON dataset]({BASE}data/indice-comuni.json): machine-readable snapshot, {DATE}.\n\nAuthor: Simone Ghezzi Colombo. This is an independent research index, not an official government ranking. Missing data are not zero.\n', encoding='utf-8')
+    (OUT / 'llms.txt').write_text(f'# Territorial Upper Secondary School Index\n\n> {CONFIG_DESCRIPTION["en"]}\n\n- [Municipal data pages]({BASE}en/comuni/): {CITY_COUNT} municipalities with observed outcomes and school tracks.\n- [Methods]({BASE}en/metodo/): definitions, sources and limitations.\n- [JSON dataset]({BASE}data/indice-comuni.json): machine-readable snapshot, {DATE}.\n\nAuthor: Simone Ghezzi Colombo. This is an independent research index, not an official government ranking. Missing data are not zero.\n', encoding='utf-8')
     print(f'Built {len(urls)} indexable URLs from {len(CITIES)} municipalities, snapshot {DATE}.')
 
 
-CONFIG_DESCRIPTION = {'it': 'Indice comunale degli esiti delle scuole superiori in Italia: 474 comuni, dati pesati per indirizzo e diplomati, mappa interattiva e schede consultabili senza JavaScript.', 'en': 'Municipal index of upper-secondary school outcomes in Italy: 474 municipalities, outcomes weighted by school track and graduate count, interactive map and HTML data pages.'}
+CONFIG_DESCRIPTION = {'it': f'Indice comunale degli esiti delle scuole superiori in Italia: {CITY_COUNT} comuni, dati pesati per indirizzo e diplomati, mappa interattiva e schede consultabili senza JavaScript.', 'en': f'Municipal index of upper-secondary school outcomes in Italy: {CITY_COUNT} municipalities, outcomes weighted by school track and graduate count, interactive map and HTML data pages.'}
 
 if __name__ == '__main__':
     build()

@@ -33,14 +33,6 @@ TARGET_METRICS = [
     ("Matematica", "V Superiore", "matematica_v_pct"),
 ]
 
-MERATE = {
-    "italiano_ii_pct": 77.0,
-    "matematica_ii_pct": 87.0,
-    "italiano_v_pct": 81.0,
-    "matematica_v_pct": 85.0,
-}
-
-
 def clean_text(node) -> str:
     return re.sub(r"\s+", " ", node.get_text(" ", strip=True)).strip()
 
@@ -148,21 +140,7 @@ def parse_aggregate_page(url: str, html: str) -> dict[str, str | float | int | b
     row["metriche_superiori_presenti"] = len(values)
     row["media_superiori_pct"] = round(sum(values) / len(values), 2) if values else None
 
-    complete = all(isinstance(row.get(key), float) for _, _, key in TARGET_METRICS)
-    row["dati_superiori_completi"] = complete
-    if complete:
-        differences = [row[key] - MERATE[key] for _, _, key in TARGET_METRICS]  # type: ignore[operator]
-        row["metriche_sopra_merate"] = sum(1 for difference in differences if difference > 0)
-        row["sopra_merate_tutte4"] = all(difference > 0 for difference in differences)
-        row["pari_o_sopra_merate_tutte4"] = all(difference >= 0 for difference in differences)
-        row["distanza_media_da_merate"] = round(sum(differences) / len(differences), 2)
-        row["margine_minimo_vs_merate"] = min(differences)
-    else:
-        row["metriche_sopra_merate"] = None
-        row["sopra_merate_tutte4"] = False
-        row["pari_o_sopra_merate_tutte4"] = False
-        row["distanza_media_da_merate"] = None
-        row["margine_minimo_vs_merate"] = None
+    row["dati_superiori_completi"] = len(values) == len(TARGET_METRICS)
 
     return row
 
@@ -218,25 +196,8 @@ def main() -> None:
     ]
     top_rows = sorted(
         complete_rows,
-        key=lambda item: (
-            item.get("media_superiori_pct") or -1,
-            item.get("margine_minimo_vs_merate") or -100,
-        ),
-        reverse=True,
+        key=lambda item: (-item["media_superiori_pct"], item["slug"]),
     )
-    all4_rows = [
-        row for row in top_rows
-        if row.get("sopra_merate_tutte4") is True
-    ]
-    avg_above_rows = [
-        row for row in top_rows
-        if isinstance(row.get("media_superiori_pct"), float)
-        and row["media_superiori_pct"] > 82.5
-    ]
-    any_rows = [
-        row for row in top_rows
-        if isinstance(row.get("metriche_sopra_merate"), int) and row["metriche_sopra_merate"] > 0
-    ]
 
     fields = [
         "slug",
@@ -250,11 +211,6 @@ def main() -> None:
         "italiano_v_pct",
         "matematica_v_pct",
         "media_superiori_pct",
-        "metriche_sopra_merate",
-        "sopra_merate_tutte4",
-        "pari_o_sopra_merate_tutte4",
-        "distanza_media_da_merate",
-        "margine_minimo_vs_merate",
         "metriche_superiori_presenti",
         "dati_superiori_completi",
         "url",
@@ -264,19 +220,11 @@ def main() -> None:
     write_csv(OUT_DIR / "docente_italia_comuni_superiori.csv", rows, fields)
     write_csv(OUT_DIR / "docente_italia_comuni_superiori_completi.csv", complete_rows, fields)
     write_csv(OUT_DIR / "docente_italia_comuni_superiori_top.csv", top_rows, fields)
-    write_csv(OUT_DIR / "docente_italia_comuni_superiori_media_sopra_merate.csv", avg_above_rows, fields)
-    write_csv(OUT_DIR / "docente_italia_comuni_superiori_battono_merate_tutte4.csv", all4_rows, fields)
-    write_csv(OUT_DIR / "docente_italia_comuni_superiori_battono_merate_almeno1.csv", any_rows, fields)
 
     summary = {
         "pagine_migliori_scuole_sitemap": len(urls),
         "comuni_con_dati_superiori_completi": len(complete_rows),
-        "comuni_con_media_superiori_sopra_merate": len(avg_above_rows),
-        "comuni_sopra_merate_tutte4": len(all4_rows),
-        "comuni_sopra_merate_almeno1": len(any_rows),
-        "merate_baseline": MERATE,
         "top10_media_superiori": top_rows[:10],
-        "top10_sopra_merate_tutte4": all4_rows[:10],
     }
     (OUT_DIR / "docente_italia_comuni_superiori_summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2),

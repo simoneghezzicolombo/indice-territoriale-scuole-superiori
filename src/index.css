@@ -103,9 +103,6 @@ body { margin: 0; font: 16px/1.5 var(--font-sans); }
 .atlas-action { border-radius: 3px; padding-inline: 12px; background: var(--atlas-accent); color: var(--atlas-white); text-align: center; }
 .atlas-action:hover { background: #144a3a; }
 .atlas-text-button { color: var(--atlas-accent); text-decoration: underline; text-underline-offset: .2em; }
-.atlas-quick-cities { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-top: 8px; font-size: .86rem; }
-.atlas-quick-cities .atlas-text-button { min-height: 36px; font-weight: 600; }
-.atlas-quick-cities .atlas-text-button[aria-pressed="true"] { color: var(--atlas-ink); text-decoration-thickness: 2px; font-weight: 720; }
 .atlas-map-tools label, .atlas-school-search label, .atlas-field label { display: block; margin-bottom: 5px; font-weight: 650; font-size: .87rem; }
 
 .atlas-map { margin: 0; isolation: isolate; min-width: 0; grid-column: 2; grid-row: 1 / span 2; }
@@ -199,7 +196,6 @@ body { margin: 0; font: 16px/1.5 var(--font-sans); }
   .atlas-map-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .atlas-map-tools > :last-child { grid-column: 1 / -1; }
   .atlas-top-five li > button { min-height: 44px; }
-  .atlas-quick-cities .atlas-text-button { min-height: 44px; }
   .atlas-app .atlas-mobile-map { display: inline-flex; }
   .atlas-city-summary { padding: 13px 12px 10px; }
   .atlas-search { margin-bottom: 19px; }

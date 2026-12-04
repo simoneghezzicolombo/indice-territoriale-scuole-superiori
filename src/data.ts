@@ -1,8 +1,13 @@
 import { CityData, MetricKey } from "./types";
+import snapshot from "../config/analysis_config.json";
 
 export function assetPath(path: string): string {
   const base = import.meta.env.BASE_URL || "/";
   return `${base}${path.replace(/^\/+/, "")}`;
+}
+
+export function dataPath(file: string): string {
+  return assetPath(`data/${file}?v=${snapshot.analysis_date}`);
 }
 
 const safeNumber = (value: unknown, fallback = 0): number => {
@@ -12,8 +17,8 @@ const safeNumber = (value: unknown, fallback = 0): number => {
 export async function loadCitiesData(): Promise<CityData[]> {
   try {
     const [indexResponse, pointsResponse] = await Promise.all([
-      fetch(assetPath("data/indice-comuni.json")),
-      fetch(assetPath("data/comuni-points.geojson")).catch(() => null),
+      fetch(dataPath("indice-comuni.json")),
+      fetch(dataPath("comuni-points.geojson")).catch(() => null),
     ]);
 
     if (!indexResponse.ok) {

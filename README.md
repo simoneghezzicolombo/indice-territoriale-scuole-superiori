@@ -7,7 +7,7 @@ Analisi riproducibile dei comuni italiani con dati di scuola secondaria di II gr
 - immatricolazione universitaria e continuita universitaria benchmarkate sullo Stato;
 - esiti lavoro Eduscopio, pesati per la quota di diplomati coperti.
 
-Snapshot corrente: 14 maggio 2026.
+Dati aggiornati il 4 dicembre 2026. Gli esiti post-diploma provengono da [Eduscopio 2026](https://www.eduscopio.it/news/edu26news). I dati INVALSI comunali provengono dall'estrazione Docente.it del 14 maggio 2026.
 
 L'indice misura il territorio comunale come ecosistema di scuole superiori. Non e una classifica delle singole scuole.
 
@@ -24,20 +24,7 @@ Indice finale usato:
 + 10% Continuita universitaria vs Stato dello stesso indirizzo
 ```
 
-Top 10 nello snapshot:
-
-| Rank | Comune | Provincia | Indice |
-|---:|---|---|---:|
-| 1 | Fossano | Cuneo | 119,52 |
-| 2 | Merate | Lecco | 115,11 |
-| 3 | Thiene | Vicenza | 114,55 |
-| 4 | Sondrio | Sondrio | 113,95 |
-| 5 | Desio | Monza e della Brianza | 113,73 |
-| 6 | Presezzo | Bergamo | 113,60 |
-| 7 | Castellana Grotte | Bari | 113,30 |
-| 8 | Cuneo | Cuneo | 112,96 |
-| 9 | Montebelluna | Treviso | 111,61 |
-| 10 | Villorba | Treviso | 111,47 |
+[Schede, mappa e classifica dei 475 comuni coperti](https://simoneghezzicolombo.github.io/indice-territoriale-scuole-superiori/).
 
 ## Quick Start
 
@@ -52,6 +39,7 @@ Per rigenerare i dati statici del sito:
 
 ```powershell
 python scripts/build_site_data.py --strict
+npm run build
 ```
 
 Per rigenerare tutto da web:
@@ -89,7 +77,6 @@ http://localhost:3000/
 - `output/docente_eduscopio_indice_lavoro_copertura.csv`: classifica completa con il modello finale.
 - `output/classifica_finale_lavoro_copertura_sintesi.csv`: versione ridotta e leggibile.
 - `output/subranking_indicatori_comuni.csv`: ranking separati per indicatore.
-- `output/subranking_indicatori_focus.csv`: ranking dei comuni focus.
 - `output/docente_eduscopio_indirizzi_6i.csv`: dati per scuola/indirizzo.
 - `site/data/indice-comuni.json`: dataset ottimizzato per la web app.
 - `site/data/comuni-points.geojson`: punti comunali filtrati ai comuni con indice.

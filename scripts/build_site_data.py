@@ -230,10 +230,11 @@ def main() -> None:
     parser.add_argument("--subrankings", default="output/subranking_indicatori_comuni.csv")
     parser.add_argument("--indirizzi", default="output/docente_eduscopio_indirizzi_6i.csv")
     parser.add_argument("--geo-cache", default="output/cache_geo/limits_IT_municipalities.geojson")
-    parser.add_argument("--site-data", default="site/data")
+    parser.add_argument("--site-data", default="public/data")
     parser.add_argument("--refresh-geo", action="store_true")
     parser.add_argument("--strict", action="store_true")
     args = parser.parse_args()
+    config = json.loads((Path(__file__).resolve().parents[1] / "config/analysis_config.json").read_text(encoding="utf-8"))
 
     site_data = Path(args.site_data)
     site_data.mkdir(parents=True, exist_ok=True)
@@ -375,7 +376,11 @@ def main() -> None:
 
     meta = {
         "title": "Indice Territoriale Scuole Superiori",
-        "analysisDate": "2026-05-14",
+        "analysisDate": config["analysis_date"],
+        "sourceSnapshots": {
+            "docente": config["docente_snapshot_date"],
+            "eduscopioEdition": config["eduscopio_edition"],
+        },
         "generatedFrom": {
             "index": args.index,
             "subrankings": args.subrankings,

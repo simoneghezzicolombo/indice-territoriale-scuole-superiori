@@ -1,15 +1,15 @@
 ﻿family,id_diploma,indirizzo_eduscopio,benchmark_score_medio,benchmark_score_std,benchmark_peso_diplomati,benchmark_righe
-lav,9,Tecnico - Economico,40.6602,12.3351,52941.0,937
-lav,10,Tecnico - Tecnologico,44.3736,13.9677,76470.0,1093
-lav,11,Professionale - Servizi,45.4104,11.6096,55346.0,828
-lav,12,Professionale - Industria e Artigianato,54.0985,16.1078,14706.0,397
-uni,1,Classico,70.7505,7.1032,28141.0,580
-uni,2,Scientifico,73.1466,8.7749,67895.0,1031
-uni,3,Scientifico - Scienze applicate,66.6547,10.2536,32961.0,740
-uni,4,Scientifico - Sportivo,52.2698,12.8504,5790.0,217
-uni,5,Scienze Umane,56.7916,7.6853,24743.0,517
-uni,6,Scienze Umane - Economico sociale,50.5976,10.3617,12430.0,407
-uni,7,Linguistico,62.5011,7.6712,41645.0,735
-uni,8,Artistico,56.3333,7.8575,13411.0,173
-uni,9,Tecnico - Economico,51.3254,8.5468,47514.0,726
-uni,10,Tecnico - Tecnologico,55.1143,8.9459,58638.0,672
+lav,9,Tecnico - Economico,42.3888,12.2179,51151.0,909
+lav,10,Tecnico - Tecnologico,45.044,13.8559,76786.0,1075
+lav,11,Professionale - Servizi,46.6187,11.8487,51650.0,811
+lav,12,Professionale - Industria e Artigianato,55.3329,16.0011,14215.0,399
+uni,1,Classico,67.9147,6.8573,28939.0,580
+uni,2,Scientifico,71.055,8.3002,68067.0,1028
+uni,3,Scientifico - Scienze applicate,64.4293,9.8867,34168.0,748
+uni,4,Scientifico - Sportivo,50.3145,12.4572,6302.0,231
+uni,5,Scienze Umane,53.5634,7.6269,25417.0,518
+uni,6,Scienze Umane - Economico sociale,48.2564,9.3342,12410.0,405
+uni,7,Linguistico,59.0714,7.3982,41194.0,729
+uni,8,Artistico,52.427,7.3128,13908.0,172
+uni,9,Tecnico - Economico,48.189,8.1506,46459.0,716
+uni,10,Tecnico - Tecnologico,52.6297,8.7639,60152.0,671

@@ -24,6 +24,8 @@ def main() -> None:
     parser.add_argument("--range-km", type=int, default=30)
     parser.add_argument("--refresh-docente", action="store_true")
     parser.add_argument("--strict-validate", action="store_true")
+    parser.add_argument("--eduscopio-cache-dir", type=Path)
+    parser.add_argument("--offline-eduscopio", action="store_true")
     args = parser.parse_args()
 
     if not args.skip_docente:
@@ -39,22 +41,21 @@ def main() -> None:
             docente_cmd.append("--refresh")
         run(docente_cmd)
 
-    run(
-        [
-            sys.executable,
-            "scripts/build_docente_eduscopio_fair_index.py",
-            "--benchmark-input",
-            "output/docente_italia_comuni_superiori_completi.csv",
-            "--target-input",
-            "output/docente_italia_comuni_superiori_completi.csv",
-            "--range-km",
-            str(args.range_km),
-            "--workers",
-            str(args.workers_eduscopio),
-            "--delay",
-            str(args.delay_eduscopio),
-        ]
-    )
+    eduscopio_cmd = [
+        sys.executable,
+        "scripts/build_docente_eduscopio_fair_index.py",
+        "--range-km",
+        str(args.range_km),
+        "--workers",
+        str(args.workers_eduscopio),
+        "--delay",
+        str(args.delay_eduscopio),
+    ]
+    if args.eduscopio_cache_dir is not None:
+        eduscopio_cmd.extend(["--cache-dir", str(args.eduscopio_cache_dir)])
+    if args.offline_eduscopio:
+        eduscopio_cmd.append("--offline")
+    run(eduscopio_cmd)
     run([sys.executable, "scripts/make_subrankings.py"])
 
     validate = [sys.executable, "scripts/validate_outputs.py"]

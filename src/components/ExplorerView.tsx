@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
-import { assetPath } from "../data";
+import { assetPath, dataPath } from "../data";
 import {
   actualValue as localizedActualValue,
   formatDecimal,
@@ -31,7 +31,7 @@ let schoolRequest: Promise<Record<string, SchoolData[]>> | null = null;
 
 function loadSchools() {
   if (!schoolRequest) {
-    schoolRequest = fetch(assetPath("data/indirizzi-comuni.json"))
+    schoolRequest = fetch(dataPath("indirizzi-comuni.json"))
       .then((response) => {
         if (!response.ok) throw new Error("School data could not be loaded");
         return response.json();
@@ -63,8 +63,7 @@ const EXPLORER_COPY = {
     dimensionIntro:
       "L'indice complessivo e le cinque dimensioni spiegano da dove arriva il risultato del comune. Selezionane una per aggiornare mappa, legenda e lettura della scheda.",
     searchLabel: "Cerca un comune",
-    searchPlaceholder: "Es. Merate",
-    quickExamples: "Esempi",
+    searchPlaceholder: "Nome del comune",
     clearSearch: "Cancella ricerca",
     noMunicipality: "Nessun comune trovato con i filtri attivi.",
     region: "Regione",
@@ -114,8 +113,7 @@ const EXPLORER_COPY = {
     dimensionIntro:
       "The overall index and five dimensions explain where the municipal result comes from. Select one to update the map, legend and report card.",
     searchLabel: "Search for a municipality",
-    searchPlaceholder: "E.g. Merate",
-    quickExamples: "Examples",
+    searchPlaceholder: "Municipality name",
     clearSearch: "Clear search",
     noMunicipality: "No municipality matches the active filters.",
     region: "Region",
@@ -421,19 +419,6 @@ export default function ExplorerView({
                   </ul>
                 </div>
               )}
-            </div>
-            <div className="atlas-quick-cities" aria-label={copy.quickExamples}>
-              <span className="atlas-muted">{copy.quickExamples}:</span>
-              {[
-                { id: "merate-lecco", label: "Merate" },
-                { id: "milano-milano", label: "Milano" },
-                { id: "bologna-bologna", label: "Bologna" },
-                { id: "napoli-napoli", label: "Napoli" },
-              ].map((example) => (
-                <button key={example.id} type="button" className="atlas-text-button"
-                  aria-pressed={activeCity.id === example.id}
-                  onClick={() => selectFromRanking(example.id)}>{example.label}</button>
-              ))}
             </div>
           </div>
 
