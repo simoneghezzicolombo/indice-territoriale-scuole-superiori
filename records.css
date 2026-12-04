@@ -1,0 +1,46 @@
+:root {
+  color-scheme: light;
+  --paper: #f7f8f4;
+  --ink: #1b2b27;
+  --muted: #4b5c53;
+  --accent: #1c604b;
+  --soft: #edf2ea;
+  --rule: #c6d1c7;
+  --focus: #883f14;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main, header, footer { width: min(100% - 64px, 1060px); margin-inline: auto; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; border-bottom: 1px solid var(--rule); padding-block: 9px; }
+header a { display: inline-flex; align-items: center; min-height: 44px; }
+header a:first-child { margin-right: auto; font-weight: 720; color: var(--ink); }
+a { color: var(--accent); text-underline-offset: .2em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+main { padding-block: 28px 42px; }
+h1, h2 { overflow-wrap: anywhere; }
+h1 { margin: 0 0 .45em; font: 740 clamp(1.95rem, 3.65vw, 3.4rem)/1.07 "Trebuchet MS", "Segoe UI", sans-serif; letter-spacing: -.025em; }
+h2 { line-height: 1.2; margin-top: 1.4em; }
+p { max-width: 70ch; }
+.stats { display: flex; flex-wrap: wrap; gap: 8px 26px; padding-block: 12px; margin-block: 24px; border-block: 1px solid var(--rule); }
+.stats > div { flex: 1 1 150px; color: var(--muted); font-size: .9rem; }
+.stats strong { display: block; color: var(--ink); font-size: 1.45rem; font-variant-numeric: tabular-nums; }
+.stats > div:first-child strong { color: var(--accent); }
+.table { overflow: auto; max-width: 100%; }
+table { border-collapse: collapse; width: 100%; min-width: 400px; margin-bottom: 8px; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--rule); }
+th { background: var(--soft); }
+th a, td a { display: inline-flex; align-items: center; min-height: 25px; }
+.links { columns: 3; column-width: 200px; list-style: none; padding: 0; }
+.links li { break-inside: avoid; }
+.links a, nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.note { border-top: 1px solid var(--rule); padding-top: 12px; color: var(--muted); }
+footer { border-top: 1px solid var(--rule); color: var(--muted); font-size: .9rem; padding-block: 14px; }
+@media (max-width: 680px) {
+  main, header, footer { width: calc(100% - 32px); }
+  header { gap: 0 16px; }
+  header a:first-child { flex-basis: 100%; }
+  main { padding-top: 20px; }
+  .stats { gap: 12px; margin-block: 15px; }
+  .links { columns: 2; column-width: auto; }
+}
